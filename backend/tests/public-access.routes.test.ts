@@ -17,11 +17,10 @@ it("accepts a valid access request only when email delivery is accepted", async 
   expect(failed.status).toBe(503);
 });
 
-it("keeps the contact number optional and rejects malformed values", async () => {
-  vi.spyOn(EmailService.prototype, "send").mockResolvedValue({ delivered: true, preview: false, messageId: "test", error: null });
-  const body = { name: "Test Owner", email: "owner@example.com", organization: "Test Company", message: "We need help setting up a workspace.", website: "" };
-  const withoutPhone = await request(app).post("/api/v1/public/request-access").send(body);
-  expect(withoutPhone.status).toBe(202);
+it("requires a valid contact number for access requests", async () => {
+  const body = { name: "Test Owner", email: "owner@example.com", organization: "Test Company", phone: "+91 98765 43210", message: "We need help setting up a workspace.", website: "" };
+  const withoutPhone = await request(app).post("/api/v1/public/request-access").send({ ...body, phone: undefined });
+  expect(withoutPhone.status).toBe(400);
   const invalidPhone = await request(app).post("/api/v1/public/request-access").send({ ...body, phone: "call me maybe" });
   expect(invalidPhone.status).toBe(400);
 });

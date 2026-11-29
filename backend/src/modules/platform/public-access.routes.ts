@@ -10,7 +10,7 @@ const schema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(254),
   organization: z.string().trim().min(2).max(120),
-  phone: z.string().trim().max(30).refine((value) => value === "" || (/^[+()\d.\-\s]+$/.test(value) && value.replace(/\D/g, "").length >= 7), "Enter a valid phone number.").default(""),
+  phone: z.string().trim().min(1).max(30).refine((value) => /^[+()\d.\-\s]+$/.test(value) && value.replace(/\D/g, "").length >= 7, "Enter a valid phone number."),
   message: z.string().trim().min(10).max(2000),
   website: z.string().max(200).default(""),
 }).strict();
@@ -22,7 +22,7 @@ export const publicAccessRouter = Router();
 publicAccessRouter.post("/request-access", limiter, validateBody(schema), async (request, response) => {
   const input = request.body as z.infer<typeof schema>;
   if (input.website) return response.status(202).json(success({}, "Request received."));
-  const content = `Name: ${input.name}\nEmail: ${input.email}\nOrganization: ${input.organization}\nPhone number: ${input.phone || "Not provided"}\n\n${input.message}`;
+  const content = `Name: ${input.name}\nEmail: ${input.email}\nOrganization: ${input.organization}\nPhone number: ${input.phone}\n\n${input.message}`;
   const delivery = await email.send({
     to: "sathsupport@sathos.in",
     subject: "SATHOS access request",

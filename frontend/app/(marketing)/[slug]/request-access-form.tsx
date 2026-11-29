@@ -32,7 +32,7 @@ export function RequestAccessForm() {
       <label>Your name<input name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>
       <label>Work email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
       <label>Organization<input name="organization" required minLength={2} maxLength={120} autoComplete="organization" /></label>
-      <label>Contact number (optional)<input name="phone" type="tel" maxLength={30} autoComplete="tel" /></label>
+      <label>Contact number<input name="phone" type="tel" required minLength={7} maxLength={30} autoComplete="tel" /></label>
       <label>What would you like help with?<textarea name="message" required minLength={10} maxLength={2000} rows={5} /></label>
     </div>
     <label className="site-access-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>

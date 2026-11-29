@@ -67,7 +67,7 @@ test("Request access submits on the website without opening a mail app", async (
   await page.getByLabel("Your name").fill("Test Owner");
   await page.getByLabel("Work email").fill("owner@example.com");
   await page.getByLabel("Organization").fill("Test Company");
-  await page.getByLabel("Contact number (optional)").fill("+91 98765 43210");
+  await page.getByLabel("Contact number").fill("+91 98765 43210");
   await page.getByLabel("What would you like help with?").fill("We need help setting up a workspace.");
   await page.getByRole("button", { name: "Send request" }).click();
   await expect(page.getByRole("status")).toHaveText("Request received. Our team will contact you.");
