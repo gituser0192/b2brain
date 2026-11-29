@@ -417,7 +417,7 @@ const privacyTopics = [
   ["Account and organization information", "Names, work email addresses, organization details, membership, roles and authentication-related records needed to provide access."],
   ["Business workspace information", "Records entered into enabled services, such as CRM customers and leads, projects, tasks, finance records, employees, approvals and activity."],
   ["Connected Instagram information", "If an authorized organization connects a professional Instagram account, SATHOS stores encrypted connector credentials and account-binding metadata. DM-derived messages and leads are processed only when inbound processing is approved and enabled for that organization."],
-  ["Support communications", "Information you choose to include when requesting access, asking a question or reporting a problem."],
+  ["Access requests and support communications", "The public request form collects your name, work email, organization, optional contact number and message. These details are sent through our email delivery provider to the SATHOS support mailbox so we can review and respond. We also process information you choose to include in support questions."],
   ["Security and technical information", "Session, request, audit and diagnostic information used to operate, protect and troubleshoot the service."],
 ] as const;
 
