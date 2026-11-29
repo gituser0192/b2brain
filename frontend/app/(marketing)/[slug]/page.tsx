@@ -1132,12 +1132,10 @@ export default async function PublicPage({
           workspace.
         </p>
         <div className="site-actions">
-          <Link className="site-button" href="/contact">
-            Request access
-            <p>For Instagram data requests, see our <Link href="/data-deletion">data deletion instructions</Link>.</p>
-          </Link>
+          <Link className="site-button" href="/contact">Request access</Link>
           <Link href="/login">Sign in →</Link>
         </div>
+        <p>For Instagram data requests, see our <Link href="/data-deletion">data deletion instructions</Link>.</p>
       </section>
     </>
   );

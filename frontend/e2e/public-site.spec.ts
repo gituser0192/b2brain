@@ -74,6 +74,15 @@ test("Request access submits on the website without opening a mail app", async (
   expect(submittedPhone).toBe("+91 98765 43210");
 });
 
+test("closing call-to-action keeps the data-deletion link outside the request button", async ({ page }) => {
+  await page.goto("/contact");
+  const closing = page.locator(".site-page-close");
+  const requestLink = closing.getByRole("link", { name: "Request access", exact: true });
+  await expect(requestLink).toHaveAttribute("href", "/contact");
+  await expect(requestLink.getByRole("link")).toHaveCount(0);
+  await expect(closing.getByRole("link", { name: "data deletion instructions" })).toHaveAttribute("href", "/data-deletion");
+});
+
 test("Privacy remains a transparent beta notice rather than invented legal terms", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("region", { name: "Information processed by SATHOS" }).getByRole("article")).toHaveCount(5);
