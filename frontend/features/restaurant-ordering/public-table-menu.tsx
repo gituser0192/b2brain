@@ -1,13 +1,14 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Dish images are restaurant-provided HTTPS assets. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { brandTextColor } from "./restaurant-brand-colors";
 import { ApiError, apiRequest } from "@/services/api-client";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface PublicMenuItem { id: string; name: string; description: string | null; preparationDescription: string | null; ingredients: string | null; imageUrl: string | null; category: string | null; price: string; currency: string }
 interface PublicOffer { id: string; title: string; sponsor: string; description: string; linkUrl: string | null; imageUrl?: string | null }
-interface MenuResponse { success: true; data: { restaurant: { name: string; currency: string }; table: { label: string }; items: PublicMenuItem[]; offers?: PublicOffer[]; promotions?: PublicOffer[] } }
+interface MenuResponse { success: true; data: { restaurant: { name: string; currency: string; brandColor?: string | null; tagline?: string | null; logoUrl?: string | null }; table: { label: string }; items: PublicMenuItem[]; offers?: PublicOffer[]; promotions?: PublicOffer[] } }
 interface SessionResponse { success: true; data: { sessionToken: string; expiresAt: string } }
 interface RestaurantOrder { orderNumber: string; status: string; currency: string; total: string; paidAt: string | null; table: { label: string } }
 interface OrderResponse { success: true; data: RestaurantOrder & { duplicate?: boolean } }
@@ -17,6 +18,17 @@ interface TabState { sessionToken?: string; expiresAt?: string; order?: Restaura
 const money = (value: number | string, currency: string) => new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(Number(value));
 const trackingSteps = ["CONFIRMED", "PREPARING", "READY", "SERVED"] as const;
 const stepLabels = { CONFIRMED: "Confirmed", PREPARING: "Preparing", READY: "Ready", SERVED: "Served" };
+
+function MenuHero({ restaurant, table, tracking = false }: { restaurant: MenuResponse["data"]["restaurant"]; table: string; tracking?: boolean }) {
+  const color = /^#[0-9a-f]{6}$/i.test(restaurant.brandColor || "") ? restaurant.brandColor! : "#173e32";
+  const style = { "--restaurant-brand": color, "--restaurant-brand-text": brandTextColor(color) } as CSSProperties;
+  return <header className="public-table-hero" style={style}>
+    <div className="public-table-brand">{restaurant.logoUrl && <img src={restaurant.logoUrl} alt="" />}<p>{restaurant.name}</p></div>
+    <h1>{tracking ? "Order tracking" : "Explore the menu"}</h1>
+    {!tracking && restaurant.tagline && <span className="public-table-tagline">{restaurant.tagline}</span>}
+    <span className="public-table-badge">{table}</span>
+  </header>;
+}
 
 export function PublicTableMenu({ qrToken }: { qrToken: string }) {
   const [menu, setMenu] = useState<MenuResponse["data"] | null>(null);
@@ -140,7 +152,7 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
   if (finished) return <main className="public-table-menu"><section className="public-table-confirmation"><span>✓</span><h1>Thank you!</h1><p>Scan the table QR again to start a new order.</p></section></main>;
   if (placedOrder) {
     const step = trackingSteps.findIndex(value => value === placedOrder.status);
-    return <main className="public-table-menu"><header className="public-table-hero"><p>{menu.restaurant.name}</p><h1>Order tracking</h1><span className="public-table-badge">{placedOrder.table.label}</span></header>
+    return <main className="public-table-menu"><MenuHero restaurant={menu.restaurant} table={placedOrder.table.label} tracking />
       <section className="public-table-confirmation" role="status"><span>{placedOrder.status === "CANCELLED" ? "×" : "✓"}</span>
         <h2>{placedOrder.status === "SERVED" ? "Your order has been served" : placedOrder.status === "CANCELLED" ? "Order cancelled" : "Your order is with the kitchen"}</h2>
         <p>{placedOrder.orderNumber} · {money(placedOrder.total, placedOrder.currency)}</p>
@@ -151,7 +163,7 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
       </section></main>;
   }
 
-  return <main className="public-table-menu"><header className="public-table-hero"><p>✦ {menu.restaurant.name}</p><h1>Explore the menu</h1><span className="public-table-badge">{menu.table.label}</span></header>
+  return <main className="public-table-menu"><MenuHero restaurant={menu.restaurant} table={menu.table.label} />
     <p className="public-table-session">{sessionReady ? "✓ Table verified" : "Scan this table QR to start."} · Pay at the restaurant</p>
     {!!menu.offers?.length && <section className="public-table-offers" aria-label="Restaurant offers">{menu.offers.map(offer => <article key={offer.id}>
       <small>Restaurant offer · {offer.sponsor}</small><h2>{offer.title}</h2><p>{offer.description}</p>

@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const imageUrl = z.null().optional();
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
+export const restaurantBrandingSchema = z.object({
+  restaurantBrandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+  restaurantTagline: z.string().trim().max(140).nullable(),
+}).strict();
 export const restaurantLocationSchema = z.object({
   restaurantCountry: z.string().trim().min(1).max(100), restaurantState: z.string().trim().min(1).max(100),
   restaurantCity: z.string().trim().min(1).max(100), restaurantArea: z.string().trim().max(100).nullable(),

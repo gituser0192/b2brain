@@ -9,6 +9,8 @@ import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantM
 import { restaurantImageStorage } from "./restaurant-image-storage.js";
 import { TableOrderingService } from "./table-ordering.service.js";
 import { getRestaurantPlan } from "./restaurant-plans.js";
+import { changeRestaurantLogo, getRestaurantBranding, saveRestaurantBranding } from "./restaurant-branding.js";
+import { restaurantBrandingSchema } from "./table-ordering.validation.js";
 import { restaurantRevenueDetails, restaurantRevenueSummary } from "./restaurant-revenue.js";
 import { prisma } from "../../database/prisma.js";
 import { z } from "zod";
@@ -44,6 +46,23 @@ function kitchenOrderForRole<T extends { paidAt: Date | null; customerName?: str
 export const tableOrderingRouter = Router();
 tableOrderingRouter.use(requireAuth, requireActiveContext, requireEnabledService("TABLE_ORDERING"));
 tableOrderingRouter.get("/plan", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await getRestaurantPlan(auth(request).organizationId))));
+
+tableOrderingRouter.get("/branding", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) =>
+  response.json(success(await getRestaurantBranding(auth(request).organizationId))));
+tableOrderingRouter.put("/branding", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantBrandingSchema), async (request, response) => {
+  const context = auth(request);
+  response.json(success(await saveRestaurantBranding(context.organizationId, context.userId, request.body as z.infer<typeof restaurantBrandingSchema>), "Restaurant branding saved."));
+});
+tableOrderingRouter.post("/branding/logo", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), menuImageUploadLimiter, parseMenuImage, async (request, response) => {
+  if (!restaurantImageUploadSchema.safeParse(request.body).success) throw new AppError(400, "Confirm you have permission to use this logo.", "RESTAURANT_IMAGE_RIGHTS_CONFIRMATION_REQUIRED");
+  if (!request.file) throw new AppError(400, "Choose a JPEG, PNG, or WebP logo.", "RESTAURANT_IMAGE_REQUIRED");
+  const context = auth(request);
+  response.json(success(await changeRestaurantLogo(context.organizationId, context.userId, request.file.buffer), "Restaurant logo saved."));
+});
+tableOrderingRouter.delete("/branding/logo", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), async (request, response) => {
+  const context = auth(request);
+  response.json(success(await changeRestaurantLogo(context.organizationId, context.userId, null), "Restaurant logo removed."));
+});
 
 tableOrderingRouter.get("/location", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
   response.json(success(await prisma.organization.findUniqueOrThrow({ where: { id: auth(request).organizationId },

@@ -11,6 +11,7 @@ import { RestaurantRevenuePanel } from "./restaurant-revenue-panel";
 import { RestaurantCustomerHistory } from "./restaurant-customer-history";
 import { RestaurantOffersPanel } from "./restaurant-offers-panel";
 import { RestaurantLocationPanel } from "./restaurant-location-panel";
+import { RestaurantBrandingPanel } from "./restaurant-branding-panel";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface MenuItem {
@@ -240,6 +241,7 @@ export function TableOrderingWorkspace() {
       <summary>Customer history · Owner only</summary>{historyOpen && <RestaurantCustomerHistory />}
     </details>}
     {isOwner && <RestaurantLocationPanel />}
+    {isOwner && <RestaurantBrandingPanel />}
     {isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setOffersOpen(event.currentTarget.open)}>
       <summary>Add offers · Owner only</summary>{offersOpen && <RestaurantOffersPanel />}
     </details>}

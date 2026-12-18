@@ -162,3 +162,14 @@
 @media (max-width: 780px) { .restaurant-ordering-grid { grid-template-columns: 1fr; } .restaurant-dish-actions { flex-direction: row; } }
 @media (max-width: 560px) { .public-table-menu { padding: .65rem; } .public-table-dishes article { gap: .7rem; padding: .65rem; } .public-table-dishes article img { width: 88px; height: 88px; } .public-table-cart { bottom: .35rem; } }
 @media print { body * { visibility: hidden !important; } .restaurant-qr-dialog, .restaurant-qr-dialog * { visibility: visible !important; } .restaurant-qr-dialog { position: fixed; inset: 0; max-width: none; width: 100%; box-shadow: none; } .restaurant-qr-dialog header button, .restaurant-qr-dialog footer { display: none !important; } }
+/* Owner-configured restaurant branding */
+.public-table-menu > .public-table-hero {
+  background: var(--restaurant-brand, #173e32);
+  color: var(--restaurant-brand-text, #fff);
+}
+.public-table-hero .public-table-brand { display: flex; align-items: center; gap: .8rem; }
+.public-table-brand img, .restaurant-brand-preview img { width: 48px; height: 48px; object-fit: contain; border-radius: 10px; background: #fff; }
+.public-table-hero .public-table-brand p { margin: 0; color: inherit; font-size: .95rem; font-weight: 750; }
+.public-table-hero .public-table-tagline { color: inherit; opacity: .9; }
+.public-table-menu .public-table-hero .public-table-badge { color: inherit; background: transparent; border-color: currentColor; }
+.restaurant-brand-preview { display: grid; gap: .4rem; border-radius: 14px; padding: 1.2rem; margin: .75rem 0; overflow-wrap: anywhere; }

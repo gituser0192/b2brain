@@ -87,7 +87,7 @@ export class TableOrderingService {
   async publicMenu(qrToken: string) {
     const table = await this.findPublicTable(qrToken);
     const [organization, items, offers] = await Promise.all([
-      prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { name: true, currency: true, allowPlatformRestaurantAds: true, restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true } }),
+      prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { name: true, currency: true, allowPlatformRestaurantAds: true, restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true, restaurantBrandColor: true, restaurantTagline: true, restaurantLogoUrl: true } }),
       prisma.restaurantMenuItem.findMany({
         where: { organizationId: table.organizationId, deletedAt: null, isAvailable: true },
         select: { id: true, name: true, description: true, preparationDescription: true, ingredients: true, imageUrl: true, category: true, price: true, currency: true },
@@ -96,7 +96,7 @@ export class TableOrderingService {
       publicRestaurantOffers(table.organizationId),
     ]);
     const promotions = await activePlatformPromotions(new Date(), organization, organization.allowPlatformRestaurantAds);
-    return { restaurant: { name: organization.name, currency: organization.currency }, table: { label: table.label }, items, offers, promotions };
+    return { restaurant: { name: organization.name, currency: organization.currency, brandColor: organization.restaurantBrandColor, tagline: organization.restaurantTagline, logoUrl: organization.restaurantLogoUrl }, table: { label: table.label }, items, offers, promotions };
   }
 
   async openTableSession(qrToken: string) {
