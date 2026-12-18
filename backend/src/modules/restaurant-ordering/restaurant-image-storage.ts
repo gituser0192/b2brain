@@ -51,6 +51,22 @@ export class RestaurantImageStorage {
 
   get isConfigured() { return this.config !== null; }
 
+  async uploadPromotion(id: string, source: Buffer) {
+    const config = this.requireConfig();
+    const body = await normalizeRestaurantImage(source);
+    const key = `platform/promotions/${id}/${randomUUID()}.webp`;
+    try {
+      await this.getClient(config).send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: body, ContentType: "image/webp", CacheControl: "public, max-age=31536000, immutable" }));
+    } catch { throw new AppError(502, "Campaign image could not be stored.", "CAMPAIGN_IMAGE_STORAGE_FAILED"); }
+    return { key, url: `${config.endpoint}/${config.bucket}/${key}` };
+  }
+
+  async deletePromotion(id: string, key: string) {
+    const config = this.requireConfig();
+    if (!key.startsWith(`platform/promotions/${id}/`)) return;
+    try { await this.getClient(config).send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key })); } catch { /* Orphan cleanup can be retried separately. */ }
+  }
+
   async upload(organizationId: string, menuItemId: string, source: Buffer) {
     const config = this.requireConfig();
     const body = await normalizeRestaurantImage(source);

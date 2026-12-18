@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError } from "@/services/api-client";
 import { useAuth } from "@/features/auth/auth-context";
 import { SuperAdminCommerce } from "./super-admin-commerce";
+import { PlatformPromotionsPanel } from "./platform-promotions-panel";
 
 interface PlatformOrganization {
   id: string;
@@ -31,10 +32,10 @@ type Confirmation = { kind: "revoke"; invitation: PlatformInvitation } | { kind:
 
 const BILLING_WARNING_CUTOFF = Date.now() + 7 * 86400000;
 const PAYMENT_PREVIEW_COUNT = 3;
-const PLATFORM_SECTIONS = ["overview", "organizations", "plans", "services", "operations", "support", "agents", "audit", "settings"] as const;
+const PLATFORM_SECTIONS = ["overview", "organizations", "plans", "services", "marketing", "operations", "support", "agents", "audit", "settings"] as const;
 type PlatformSection = (typeof PLATFORM_SECTIONS)[number];
 const SECTION_LABELS: Record<PlatformSection, string> = {
-  overview: "Overview", organizations: "Organizations", plans: "Plans and Billing", services: "Services",
+  overview: "Overview", organizations: "Organizations", plans: "Plans and Billing", services: "Services", marketing: "Marketing",
   operations: "Operations", support: "Support", agents: "Platform Agents", audit: "Audit Log", settings: "Platform Settings",
 };
 const PLANNED_SECTIONS = {
@@ -285,6 +286,7 @@ export function SuperAdminConsole() {
         <article className="platform-attention"><p>Recommended next action</p><h2>{attention.title}</h2><span>{attention.detail}</span><Link href={attention.href}>Review now</Link></article>
         <div className="platform-preview-grid"><section><div className="panel-title"><div><p>Recent customers</p><h2>Organizations</h2></div><Link href="/super-admin?section=organizations">View organizations</Link></div>{organizations.slice(0, 5).map((item) => <article key={item.id}><strong>{item.name}</strong><span>{item.status.replaceAll("_", " ").toLowerCase()}</span></article>)}{organizations.length === 0 && <p>No organizations registered.</p>}</section><section><div className="panel-title"><div><p>Owner access</p><h2>Pending invitations</h2></div><Link href="/super-admin?section=organizations">Review invitations</Link></div>{pendingInvitations.slice(0, 5).map((item) => <article key={item.id}><strong>{item.organizationName}</strong><span>{item.email}</span></article>)}{pendingInvitations.length === 0 && <p>No pending invitations.</p>}</section><section><div className="panel-title"><div><p>Subscriptions</p><h2>Needs attention</h2></div><Link href="/super-admin?section=plans">Manage plans</Link></div>{billingAttention.slice(0, 5).map((item) => <article key={item.id}><strong>{item.name}</strong><span>{item.plan?.status.replaceAll("_", " ").toLowerCase()}</span></article>)}{billingAttention.length === 0 && <p>No billing alerts.</p>}</section><section><div className="panel-title"><div><p>Service maturity</p><h2>Availability</h2></div><Link href="/super-admin?section=services">Review services</Link></div><article><strong>{maturitySummary.available} Available</strong><span>{maturitySummary.beta} Beta services</span></article><Link href="/super-admin?section=operations">Open operations</Link></section></div>
       </section>}
+      {section === "marketing" && !loadFailed && <section className="platform-marketing"><h2>Platform marketing campaigns</h2><PlatformPromotionsPanel /></section>}
       {section === "organizations" && !loadFailed && <section className={`platform-organizations ${selected || organizationNotFound ? "show-detail" : ""}`}>
         <div className="organization-directory-panel">
           <div className="panel-title"><div><p>Customer accounts</p><h2>Organization directory</h2></div><span>{filteredOrganizations.length} shown</span></div>

@@ -78,6 +78,81 @@
 .public-table-cart > div > p { border-top: 1px solid #e0e8f2; padding-top: .65rem; font-size: 1.1rem; }
 .public-table-cart > button { width: 100%; margin-top: .9rem; border: 0; border-radius: 10px; padding: .85rem 1rem; background: #087fe0; color: white; font: inherit; font-weight: 750; cursor: pointer; }
 .public-table-cart > button:disabled { opacity: .55; cursor: not-allowed; }
+.public-table-contact { display: grid; gap: .65rem; margin-top: 1rem; }
+.public-table-contact h3 { margin: 0; }
+.public-table-contact label { display: grid; gap: .3rem; font-weight: 650; }
+.public-table-contact input { width: 100%; border: 1px solid #c8d8eb; border-radius: 9px; padding: .7rem; font: inherit; }
+.public-table-contact small { color: #50647d; }
+.public-table-contact button { border: 0; border-radius: 10px; padding: .85rem; background: #087fe0; color: white; font: inherit; font-weight: 750; cursor: pointer; }
+.public-table-contact button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Guest menu: scoped to the public QR page. */
+.public-table-menu { box-sizing: border-box; max-width: 920px; padding: 1.25rem 1.25rem 6rem; background: #f8f5ef; color: #26352d; }
+.public-table-menu * { box-sizing: border-box; }
+.public-table-menu > .public-table-hero { position: relative; overflow: hidden; isolation: isolate; padding: clamp(1.5rem, 5vw, 3rem); border-radius: 24px; color: #fff9ed; background: radial-gradient(ellipse at 95% 5%, #59846a 0%, transparent 42%), linear-gradient(125deg, #173e32, #285a46); box-shadow: 0 10px 28px #173e3226; }
+.public-table-hero::after { content: ""; position: absolute; z-index: -1; width: 260px; height: 260px; right: -75px; bottom: -155px; border: 1px solid #ffffff35; border-radius: 50%; box-shadow: 0 0 0 22px #ffffff0d, 0 0 0 44px #ffffff0b, 0 0 0 66px #ffffff08; }
+.public-table-menu > .public-table-hero p { color: #d6e9d8; text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; }
+.public-table-hero h1 { font-family: Georgia, serif; font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 600; line-height: 1.12; }
+.public-table-menu .public-table-badge { justify-self: start; margin-top: .6rem; padding: .35rem .8rem; border: 1px solid #ffffff66; border-radius: 99px; background: #ffffff1c; color: white; font-weight: 750; }
+.public-table-menu .public-table-session { background: #e5eee3; color: #31583e; font-size: .9rem; }
+.public-table-filters { display: grid; gap: .8rem; margin: 1.25rem 0; }
+.public-table-filters label { display: grid; gap: .35rem; font-size: .85rem; font-weight: 700; }
+.public-table-filters input { width: 100%; padding: .85rem 1rem; border: 1px solid #d7ded2; border-radius: 12px; background: white; color: #26352d; font: inherit; }
+.public-table-filters nav { display: flex; gap: .5rem; overflow-x: auto; padding: .1rem 0 .35rem; }
+.public-table-filters button { white-space: nowrap; border: 1px solid #cbd9cb; border-radius: 99px; padding: .5rem .95rem; background: white; color: #31583e; font: inherit; cursor: pointer; }
+.public-table-filters button[aria-pressed=true] { background: #24563e; border-color: #24563e; color: white; }
+.public-table-dishes { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 1rem; }
+.public-table-dishes article { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border: 1px solid #e0e2d8; border-radius: 18px; box-shadow: 0 3px 12px #293b2810; }
+.public-table-dishes article img, .public-table-dish-placeholder { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 0; }
+.public-table-dish-placeholder { display: grid; place-items: center; background: linear-gradient(135deg, #e4eadb, #c9dac6); color: #61806a; font-size: 2.5rem; }
+.public-table-dish-copy { padding: 1rem; display: flex; flex-direction: column; align-items: flex-start; }
+.public-table-dishes article small { color: #5e715e; text-transform: uppercase; font-size: .72rem; letter-spacing: .08em; font-weight: 700; }
+.public-table-dishes article h2 { font-family: Georgia, serif; font-size: 1.5rem; }
+.public-table-dishes article strong { color: #24563e; }
+.public-table-dishes article p { color: #526156; font-size: .9rem; line-height: 1.45; }
+.public-table-quantity { margin-top: auto; padding-top: .8rem; }
+.public-table-quantity button { background: #e5eee3; color: #24563e; border-color: #cbd9cb; }
+.public-table-cart { position: static; scroll-margin-top: 1rem; }
+.public-table-cart-bar, .public-table-primary { border: 0; border-radius: 13px; padding: .9rem 1.1rem; background: #24563e; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+.public-table-cart-bar { position: fixed; z-index: 5; bottom: max(.8rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(880px, calc(100% - 2rem)); display: flex; justify-content: space-between; gap: 1rem; box-shadow: 0 6px 24px #173e3240; }
+.public-table-contact button { background: #24563e; }
+.public-table-timeline { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; gap: .3rem; list-style: none; margin: 1.5rem 0; }
+.public-table-timeline li { display: grid; justify-items: center; gap: .4rem; color: #68766b; font-size: .8rem; }
+.public-table-timeline li span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #e8ece5; }
+.public-table-timeline li.reached { color: #24563e; font-weight: 750; }
+.public-table-timeline li.reached span { background: #24563e; color: white; }
+.public-table-primary { margin-top: 1rem; }
+.public-table-menu :focus-visible { outline: 3px solid #b77327; outline-offset: 2px; }
+@media (max-width: 560px) { .public-table-menu { padding: .7rem .7rem 6rem; } .public-table-dishes { grid-template-columns: 1fr; } .public-table-dishes article img, .public-table-dish-placeholder { height: 170px; } }
+@media (prefers-reduced-motion: no-preference) { .public-table-dishes article { transition: box-shadow .2s ease; } .public-table-dishes article:hover { box-shadow: 0 7px 20px #293b2820; } }
+
+.restaurant-customer-history { display: grid; gap: .8rem; padding-top: .8rem; }
+.restaurant-customer-history > p { color: #50647d; }
+.restaurant-customer-history form, .restaurant-customer-history footer, .restaurant-customer-history article, .restaurant-customer-detail header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.restaurant-customer-history form label, .restaurant-customer-list article > div { display: grid; gap: .3rem; flex: 1; }
+.restaurant-customer-history input { width: 100%; padding: .65rem; border: 1px solid #c8d8eb; border-radius: 9px; font: inherit; }
+.restaurant-customer-list, .restaurant-customer-detail { display: grid; gap: .6rem; }
+.restaurant-customer-history article, .restaurant-customer-detail { padding: .8rem; border: 1px solid #d5e0ef; border-radius: 12px; background: white; }
+.restaurant-customer-detail article { display: grid; justify-content: stretch; gap: .25rem; }
+.restaurant-customer-history small { color: #50647d; }
+@media (max-width: 560px) { .restaurant-customer-list article { flex-wrap: wrap; } }
+
+.restaurant-offers-panel, .restaurant-offers-panel form { display: grid; gap: .75rem; }
+.platform-marketing .restaurant-offers-panel { max-width: 720px; }
+.restaurant-offers-panel form { padding: 1rem; border: 1px solid #d5e0ef; border-radius: 12px; }
+.restaurant-offers-panel label:not(.restaurant-offer-check) { display: grid; gap: .3rem; font-weight: 650; }
+.restaurant-offers-panel input:not([type=checkbox]), .restaurant-offers-panel textarea { width: 100%; padding: .65rem; border: 1px solid #c8d8eb; border-radius: 9px; font: inherit; }
+.restaurant-offer-check { display: flex; align-items: center; gap: .5rem; }
+.restaurant-offers-panel article { display: flex; justify-content: space-between; align-items: center; padding: .75rem; border: 1px solid #d5e0ef; border-radius: 10px; }
+.restaurant-offers-panel article div { display: grid; }
+.public-table-offers { display: grid; gap: .65rem; margin: 1rem 0; }
+.public-table-offers article { padding: 1.1rem 1.3rem; border: 1px solid #dfc994; border-radius: 16px; background: linear-gradient(120deg, #fff4d8, #fffaf0); color: #503b18; }
+.public-table-offers small { font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+.public-table-offers h2 { margin: .4rem 0; font-family: Georgia, serif; }
+.public-table-offers p { margin: .4rem 0; }
+.public-table-offers a { display: inline-block; margin-top: .4rem; color: #694a10; font-weight: 750; text-decoration: underline; }
+.campaign-thumbnail { float: right; width: 88px; height: 72px; object-fit: cover; border-radius: 10px; margin: 0 0 .5rem .8rem; }
+.campaign-image-preview { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; }
 .public-table-confirmation { text-align: center; padding: 2rem 1.2rem; }
 .public-table-confirmation > span { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto .8rem; border-radius: 50%; background: #e6f6ec; color: #176b37; font-size: 1.5rem; }
 .public-table-confirmation p { color: #5f7087; }
@@ -87,10 +162,3 @@
 @media (max-width: 780px) { .restaurant-ordering-grid { grid-template-columns: 1fr; } .restaurant-dish-actions { flex-direction: row; } }
 @media (max-width: 560px) { .public-table-menu { padding: .65rem; } .public-table-dishes article { gap: .7rem; padding: .65rem; } .public-table-dishes article img { width: 88px; height: 88px; } .public-table-cart { bottom: .35rem; } }
 @media print { body * { visibility: hidden !important; } .restaurant-qr-dialog, .restaurant-qr-dialog * { visibility: visible !important; } .restaurant-qr-dialog { position: fixed; inset: 0; max-width: none; width: 100%; box-shadow: none; } .restaurant-qr-dialog header button, .restaurant-qr-dialog footer { display: none !important; } }
-.public-table-contact { display: grid; gap: .65rem; margin-top: 1rem; }
-.public-table-contact h3 { margin: 0; }
-.public-table-contact label { display: grid; gap: .3rem; font-weight: 650; }
-.public-table-contact input { width: 100%; border: 1px solid #c8d8eb; border-radius: 9px; padding: .7rem; font: inherit; }
-.public-table-contact small { color: #50647d; }
-.public-table-contact button { border: 0; border-radius: 10px; padding: .85rem; background: #087fe0; color: white; font: inherit; font-weight: 750; cursor: pointer; }
-.public-table-contact button:disabled { opacity: .55; cursor: not-allowed; }

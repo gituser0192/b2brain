@@ -1084,6 +1084,11 @@ model User {
 }
 
 model Organization {
+  allowPlatformRestaurantAds Boolean @default(false)
+  restaurantCountry String?
+  restaurantState String?
+  restaurantCity String?
+  restaurantArea String?
   id                             String                          @id @default(uuid()) @db.Uuid
   name                           String
   slug                           String                          @unique
@@ -1136,6 +1141,7 @@ model Organization {
   catalogueItems                 CatalogueItem[]
   orders                         Order[]
   restaurantMenuItems            RestaurantMenuItem[]
+  restaurantOffers               RestaurantOffer[]
   restaurantTables               RestaurantTable[]
   restaurantTableSessions        RestaurantTableSession[]
   restaurantOrders               RestaurantOrder[]
@@ -1264,6 +1270,23 @@ model PasswordResetToken {
 
   @@index([userId, usedAt])
   @@index([expiresAt])
+}
+
+model RestaurantOffer {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  title          String
+  sponsor        String
+  description    String
+  linkUrl        String?
+  isActive       Boolean      @default(false)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, isActive, startsAt, endsAt])
 }
 
 model RestaurantMenuItem {
@@ -1669,6 +1692,29 @@ model Entitlement {
   @@index([featureFlagId])
   @@index([createdById])
   @@index([updatedById])
+}
+
+model PlatformPromotion {
+  id          String   @id @default(uuid()) @db.Uuid
+  imageUrl    String?
+  imageKey    String?
+  targetCountry String?
+  targetState   String?
+  targetCity    String?
+  targetArea    String?
+  title       String
+  sponsor     String
+  description String
+  linkUrl     String?
+  isActive    Boolean  @default(false)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdById String   @db.Uuid
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, startsAt, endsAt])
 }
 
 model PlatformInvitation {

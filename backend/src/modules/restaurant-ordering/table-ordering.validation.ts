@@ -2,6 +2,23 @@ import { z } from "zod";
 
 const imageUrl = z.null().optional();
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
+export const restaurantLocationSchema = z.object({
+  restaurantCountry: z.string().trim().min(1).max(100), restaurantState: z.string().trim().min(1).max(100),
+  restaurantCity: z.string().trim().min(1).max(100), restaurantArea: z.string().trim().max(100).nullable(),
+}).strict();
+
+export const restaurantOfferSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  sponsor: z.string().trim().min(1).max(100),
+  description: z.string().trim().min(1).max(500),
+  linkUrl: z.string().trim().max(1000).url().refine(value => {
+    try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; }
+  }, "Use an HTTPS link without credentials.").nullable(),
+  isActive: z.boolean(),
+  startsAt: z.string().datetime().nullable(),
+  endsAt: z.string().datetime().nullable(),
+}).strict().refine(value => !value.startsAt || !value.endsAt || new Date(value.startsAt) < new Date(value.endsAt), "End must be after start.");
+export type RestaurantOfferInput = z.infer<typeof restaurantOfferSchema>;
 
 export const restaurantMenuItemSchema = z.object({
   name: z.string().trim().min(1).max(160),

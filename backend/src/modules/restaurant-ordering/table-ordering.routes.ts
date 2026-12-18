@@ -11,6 +11,10 @@ import { TableOrderingService } from "./table-ordering.service.js";
 import { getRestaurantPlan } from "./restaurant-plans.js";
 import { restaurantRevenueDetails, restaurantRevenueSummary } from "./restaurant-revenue.js";
 import { prisma } from "../../database/prisma.js";
+import { z } from "zod";
+import { restaurantCustomerHistory, restaurantCustomerOrders } from "./restaurant-customer-history.js";
+import { listRestaurantOffers, saveRestaurantOffer } from "./restaurant-offers.js";
+import { restaurantLocationSchema, restaurantOfferSchema, type RestaurantOfferInput } from "./table-ordering.validation.js";
 
 const service = new TableOrderingService();
 const menuImageUpload = multer({
@@ -40,7 +44,42 @@ function kitchenOrderForRole<T extends { paidAt: Date | null; customerName?: str
 export const tableOrderingRouter = Router();
 tableOrderingRouter.use(requireAuth, requireActiveContext, requireEnabledService("TABLE_ORDERING"));
 tableOrderingRouter.get("/plan", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await getRestaurantPlan(auth(request).organizationId))));
+
+tableOrderingRouter.get("/location", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+  response.json(success(await prisma.organization.findUniqueOrThrow({ where: { id: auth(request).organizationId },
+    select: { restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true } })));
+});
+tableOrderingRouter.put("/location", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantLocationSchema), async (request, response) => {
+  const context = auth(request);
+  const location = await prisma.organization.update({ where: { id: context.organizationId }, data: request.body as z.infer<typeof restaurantLocationSchema>,
+    select: { restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true } });
+  response.json(success(location));
+});
+
+tableOrderingRouter.get("/offers", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await listRestaurantOffers(auth(request).organizationId))));
+tableOrderingRouter.post("/offers", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantOfferSchema), async (request, response) => {
+  const context = auth(request);
+  response.status(201).json(success(await saveRestaurantOffer(context.organizationId, context.userId, request.body as RestaurantOfferInput)));
+});
+tableOrderingRouter.put("/offers/:id", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantOfferSchema), async (request, response) => {
+  const id = z.string().uuid().safeParse(request.params.id);
+  if (!id.success) throw new AppError(404, "Offer not found.", "RESTAURANT_OFFER_NOT_FOUND");
+  const context = auth(request);
+  response.json(success(await saveRestaurantOffer(context.organizationId, context.userId, request.body as RestaurantOfferInput, id.data)));
+});
 tableOrderingRouter.get("/report", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.orderReport(auth(request).organizationId))));
+
+const historyQuery = z.object({ search: z.string().trim().max(100).default(""), page: z.coerce.number().int().min(1).max(10000).default(1) }).strict();
+tableOrderingRouter.post("/customers/search", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+  const query = historyQuery.safeParse(request.body);
+  if (!query.success) throw new AppError(400, "Invalid customer history search.", "INVALID_CUSTOMER_HISTORY_QUERY");
+  response.json(success(await restaurantCustomerHistory(auth(request).organizationId, query.data.search, query.data.page)));
+});
+tableOrderingRouter.get("/customers/:orderId", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+  const id = z.string().uuid().safeParse(request.params.orderId);
+  if (!id.success) throw new AppError(404, "Customer history not found.", "RESTAURANT_CUSTOMER_NOT_FOUND");
+  response.json(success(await restaurantCustomerOrders(auth(request).organizationId, id.data)));
+});
 async function premiumRevenueTimezone(organizationId: string) {
   if ((await getRestaurantPlan(organizationId)).tier !== "PREMIUM") throw new AppError(403, "Restaurant revenue analytics require Premium.", "RESTAURANT_PLAN_REQUIRED");
   const organization = await prisma.organization.findFirstOrThrow({ where: { id: organizationId, deletedAt: null }, select: { timezone: true } });

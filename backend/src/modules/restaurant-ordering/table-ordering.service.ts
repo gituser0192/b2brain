@@ -4,6 +4,8 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import { restaurantImageStorage as imageStorage } from "./restaurant-image-storage.js";
 import { getRestaurantPlan } from "./restaurant-plans.js";
+import { publicRestaurantOffers } from "./restaurant-offers.js";
+import { activePlatformPromotions } from "../platform/platform-promotions.js";
 import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantPaymentStatusInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
@@ -84,15 +86,17 @@ export class TableOrderingService {
 
   async publicMenu(qrToken: string) {
     const table = await this.findPublicTable(qrToken);
-    const [organization, items] = await Promise.all([
-      prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { name: true, currency: true } }),
+    const [organization, items, offers] = await Promise.all([
+      prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { name: true, currency: true, allowPlatformRestaurantAds: true, restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true } }),
       prisma.restaurantMenuItem.findMany({
         where: { organizationId: table.organizationId, deletedAt: null, isAvailable: true },
         select: { id: true, name: true, description: true, preparationDescription: true, ingredients: true, imageUrl: true, category: true, price: true, currency: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       }),
+      publicRestaurantOffers(table.organizationId),
     ]);
-    return { restaurant: organization, table: { label: table.label }, items };
+    const promotions = await activePlatformPromotions(new Date(), organization, organization.allowPlatformRestaurantAds);
+    return { restaurant: { name: organization.name, currency: organization.currency }, table: { label: table.label }, items, offers, promotions };
   }
 
   async openTableSession(qrToken: string) {

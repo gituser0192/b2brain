@@ -7,6 +7,8 @@ import { membershipRouter } from "./modules/memberships/membership.routes.js";
 import { roleRouter } from "./modules/roles/role.routes.js";
 import { serviceRouter } from "./modules/services/service.routes.js";
 import { platformRouter } from "./modules/platform/platform.routes.js";
+import { localPromotionImagePath } from "./modules/platform/platform-image-storage.js";
+import { AppError } from "./shared/errors/app-error.js";
 import { publicAccessRouter } from "./modules/platform/public-access.routes.js";
 import { customerRouter } from "./modules/customers/customer.routes.js";
 import {
@@ -72,6 +74,11 @@ import { publicTableOrderingRouter, tableOrderingRouter } from "./modules/restau
 import { success } from "./shared/responses/api-response.js";
 
 export const apiRouter = Router();
+apiRouter.get("/public/platform-promotion-images/:id/:file", (request, response, next) => {
+  const path = localPromotionImagePath(`${request.params.id}/${request.params.file}`);
+  if (!path) return next(new AppError(404, "Image not found.", "IMAGE_NOT_FOUND"));
+  response.type("webp").sendFile(path);
+});
 
 apiRouter.get("/health", (_request, response) => {
   response.status(200).json(success({ status: "healthy" }));

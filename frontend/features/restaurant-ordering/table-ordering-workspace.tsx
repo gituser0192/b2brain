@@ -8,6 +8,9 @@ import { ApiError } from "@/services/api-client";
 import { useAuth } from "@/features/auth/auth-context";
 import { queryKeys } from "@/services/query-keys";
 import { RestaurantRevenuePanel } from "./restaurant-revenue-panel";
+import { RestaurantCustomerHistory } from "./restaurant-customer-history";
+import { RestaurantOffersPanel } from "./restaurant-offers-panel";
+import { RestaurantLocationPanel } from "./restaurant-location-panel";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface MenuItem {
@@ -51,6 +54,8 @@ export function TableOrderingWorkspace() {
   const [plan, setPlan] = useState<RestaurantPlan | null>(null);
   const [report, setReport] = useState<OrderReport | null>(null);
   const [revenueOpen, setRevenueOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [offersOpen, setOffersOpen] = useState(false);
   const [form, setForm] = useState<MenuForm>(blankMenu);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
@@ -230,6 +235,13 @@ export function TableOrderingWorkspace() {
     {plan?.tier === "PREMIUM" && isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setRevenueOpen(event.currentTarget.open)}>
       <summary>Summary · Restaurant revenue</summary>
       {revenueOpen && <RestaurantRevenuePanel />}
+    </details>}
+    {isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setHistoryOpen(event.currentTarget.open)}>
+      <summary>Customer history · Owner only</summary>{historyOpen && <RestaurantCustomerHistory />}
+    </details>}
+    {isOwner && <RestaurantLocationPanel />}
+    {isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setOffersOpen(event.currentTarget.open)}>
+      <summary>Add offers · Owner only</summary>{offersOpen && <RestaurantOffersPanel />}
     </details>}
     {error && <div className="dashboard-notice error" role="alert">{error}</div>}{notice && <div className="dashboard-notice success" role="status">{notice}</div>}
     <div className="restaurant-ordering-grid">
