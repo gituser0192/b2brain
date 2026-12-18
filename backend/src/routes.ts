@@ -68,6 +68,7 @@ import { websiteEnquiryWebhookRouter } from "./modules/automation-bridge/website
 import { websiteOrderWebhookRouter } from "./modules/automation-bridge/website-order.routes.js";
 import { metaLeadWebhookRouter } from "./modules/automation-bridge/meta-lead.routes.js";
 import { instagramDmWebhookRouter } from "./modules/automation-bridge/instagram-dm.routes.js";
+import { publicTableOrderingRouter, tableOrderingRouter } from "./modules/restaurant-ordering/table-ordering.routes.js";
 import { success } from "./shared/responses/api-response.js";
 
 export const apiRouter = Router();
@@ -146,3 +147,5 @@ apiRouter.use("/settings", settingsRouter);
 apiRouter.use("/business-knowledge", businessKnowledgeRouter);
 apiRouter.use("/enquiry-agent", enquiryAgentRouter);
 apiRouter.use("/workspace-agent", workspaceAgentRouter);
+apiRouter.use("/restaurant-ordering", tableOrderingRouter);
+apiRouter.use("/public/restaurant-ordering", publicTableOrderingRouter);

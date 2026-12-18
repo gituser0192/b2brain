@@ -1,0 +1,85 @@
+import { Router, type RequestHandler } from "express";
+import rateLimit from "express-rate-limit";
+import multer from "multer";
+import { AppError } from "../../shared/errors/app-error.js";
+import { success } from "../../shared/responses/api-response.js";
+import { requireActiveContext, requireAuth, requireEnabledService, requirePermission } from "../../middleware/auth.js";
+import { validateBody } from "../../middleware/validate.js";
+import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantMenuItemSchema, restaurantOrderNumberSchema, restaurantOrderSchema, restaurantQrTokenSchema, restaurantTableSchema, restaurantTableSessionTokenSchema, restaurantTableUpdateSchema, type RestaurantKitchenStatusInput, type RestaurantMenuItemInput, type RestaurantOrderInput, type RestaurantTableInput, type RestaurantTableUpdateInput } from "./table-ordering.validation.js";
+import { restaurantImageStorage } from "./restaurant-image-storage.js";
+import { TableOrderingService } from "./table-ordering.service.js";
+
+const service = new TableOrderingService();
+const menuImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 1 },
+  fileFilter: (_request, file, callback) => callback(null, ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)),
+});
+const menuImageUploadLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many image uploads. Try again shortly.", code: "RATE_LIMITED" } });
+const parseMenuImage: RequestHandler = (request, response, next) => menuImageUpload.single("image")(request, response, error => {
+  if (error instanceof multer.MulterError) return next(new AppError(error.code === "LIMIT_FILE_SIZE" ? 413 : 400, error.code === "LIMIT_FILE_SIZE" ? "Dish images must be 5 MB or smaller." : "Choose one dish image to upload.", error.code === "LIMIT_FILE_SIZE" ? "RESTAURANT_IMAGE_TOO_LARGE" : "INVALID_RESTAURANT_IMAGE_UPLOAD"));
+  if (error) return next(error);
+  next();
+});
+function auth(request: Parameters<RequestHandler>[0]) {
+  if (!request.auth) throw new AppError(401, "Authentication is required.", "UNAUTHENTICATED");
+  return request.auth;
+}
+function qrToken(request: Parameters<RequestHandler>[0]) {
+  const value = String(request.params.qrToken ?? "");
+  if (!restaurantQrTokenSchema.safeParse(value).success) throw new AppError(404, "This table QR code is unavailable.", "RESTAURANT_TABLE_UNAVAILABLE");
+  return value;
+}
+
+export const tableOrderingRouter = Router();
+tableOrderingRouter.use(requireAuth, requireActiveContext, requireEnabledService("TABLE_ORDERING"));
+tableOrderingRouter.get("/image-storage", requirePermission("CATALOGUE_MANAGE"), (_request, response) => response.json(success({ configured: restaurantImageStorage.isConfigured })));
+tableOrderingRouter.get("/menu", requirePermission("CATALOGUE_VIEW"), async (request, response) => response.json(success(await service.listMenu(auth(request).organizationId))));
+tableOrderingRouter.post("/menu", requirePermission("CATALOGUE_MANAGE"), validateBody(restaurantMenuItemSchema), async (request, response) => {
+  const context = auth(request);
+  response.status(201).json(success(await service.createMenuItem(context.organizationId, context.userId, request.body as RestaurantMenuItemInput), "Menu item created."));
+});
+tableOrderingRouter.put("/menu/:id", requirePermission("CATALOGUE_MANAGE"), validateBody(restaurantMenuItemSchema), async (request, response) => {
+  const context = auth(request);
+  response.json(success(await service.updateMenuItem(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantMenuItemInput), "Menu item updated."));
+});
+tableOrderingRouter.post("/menu/:id/image", menuImageUploadLimiter, requirePermission("CATALOGUE_MANAGE"), parseMenuImage, async (request, response) => {
+  const context = auth(request);
+  if (!restaurantImageUploadSchema.safeParse(request.body).success) throw new AppError(400, "Confirm that you own or have permission to use this photo.", "RESTAURANT_IMAGE_RIGHTS_CONFIRMATION_REQUIRED");
+  if (!request.file) throw new AppError(400, "Choose a JPEG, PNG, or WebP dish image.", "RESTAURANT_IMAGE_REQUIRED");
+  response.json(success(await service.uploadMenuImage(context.organizationId, context.userId, String(request.params.id), request.file.buffer), "Dish image uploaded."));
+});
+tableOrderingRouter.delete("/menu/:id", requirePermission("CATALOGUE_MANAGE"), async (request, response) => {
+  const context = auth(request);
+  await service.archiveMenuItem(context.organizationId, context.userId, String(request.params.id));
+  response.json(success({}, "Menu item archived."));
+});
+tableOrderingRouter.get("/tables", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.listTables(auth(request).organizationId))));
+tableOrderingRouter.post("/tables", requirePermission("ORDER_MANAGE"), validateBody(restaurantTableSchema), async (request, response) => {
+  const context = auth(request);
+  response.status(201).json(success(await service.createTable(context.organizationId, context.userId, request.body as RestaurantTableInput), "Table created. Save its QR code for printing."));
+});
+tableOrderingRouter.put("/tables/:id", requirePermission("ORDER_MANAGE"), validateBody(restaurantTableUpdateSchema), async (request, response) => {
+  const context = auth(request);
+  response.json(success(await service.updateTable(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantTableUpdateInput), "Table updated."));
+});
+tableOrderingRouter.get("/orders", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.listKitchenOrders(auth(request).organizationId))));
+tableOrderingRouter.patch("/orders/:id/status", requirePermission("ORDER_MANAGE"), validateBody(restaurantKitchenStatusSchema), async (request, response) => {
+  const context = auth(request);
+  response.json(success(await service.updateKitchenStatus(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantKitchenStatusInput), "Kitchen order status updated."));
+});
+
+export const publicTableOrderingRouter = Router();
+const sessionLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many table scans. Please try again shortly.", code: "RATE_LIMITED" } });
+const orderLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many order attempts. Please wait before trying again.", code: "RATE_LIMITED" } });
+const orderStatusLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many order status checks. Try again shortly.", code: "RATE_LIMITED" } });
+publicTableOrderingRouter.get("/tables/:qrToken/menu", async (request, response) => response.json(success(await service.publicMenu(qrToken(request)))));
+publicTableOrderingRouter.post("/tables/:qrToken/sessions", sessionLimiter, async (request, response) => response.status(201).json(success(await service.openTableSession(qrToken(request)), "A fresh table session was started.")));
+publicTableOrderingRouter.post("/tables/:qrToken/orders", orderLimiter, validateBody(restaurantOrderSchema), async (request, response) => response.status(201).json(success(await service.createOrder(qrToken(request), request.body as RestaurantOrderInput), "Order sent to the restaurant. Payment is due at the restaurant.")));
+publicTableOrderingRouter.get("/tables/:qrToken/orders/:orderNumber", orderStatusLimiter, async (request, response) => {
+  const token = qrToken(request);
+  const orderNumber = restaurantOrderNumberSchema.safeParse(request.params.orderNumber);
+  const sessionToken = restaurantTableSessionTokenSchema.safeParse(request.get("x-table-session-token"));
+  if (!orderNumber.success || !sessionToken.success) throw new AppError(404, "This order could not be found for this table.", "RESTAURANT_ORDER_NOT_FOUND");
+  response.json(success(await service.publicOrderStatus(token, orderNumber.data, sessionToken.data)));
+});

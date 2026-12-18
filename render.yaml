@@ -3,7 +3,7 @@ services:
     name: b2brain-staging-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build:production --workspace @b2brain/backend
+    buildCommand: npm ci --include=dev && npm run build:production --workspace @b2brain/backend && npm run prisma:deploy --workspace @b2brain/backend
     startCommand: npm run start --workspace @b2brain/backend
     healthCheckPath: /api/v1/ready
     autoDeploy: false

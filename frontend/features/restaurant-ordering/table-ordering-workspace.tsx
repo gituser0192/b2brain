@@ -1,0 +1,215 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element -- Uploaded dish photos are served from the restaurant's configured image storage. */
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import QRCode from "qrcode";
+import { ApiError } from "@/services/api-client";
+import { useAuth } from "@/features/auth/auth-context";
+import "@/app/styles/features/restaurant-ordering.css";
+
+interface MenuItem {
+  id: string;
+  name: string;
+  description: string | null;
+  preparationDescription: string | null;
+  ingredients: string | null;
+  imageUrl: string | null;
+  category: string | null;
+  price: string;
+  currency: string;
+  isAvailable: boolean;
+  sortOrder: number;
+}
+interface Table { id: string; label: string; qrToken: string; isActive: boolean }
+type KitchenStatus = "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "SERVED" | "CANCELLED";
+interface KitchenOrder { id: string; orderNumber: string; status: KitchenStatus; currency: string; total: string; paidAt: string | null; createdAt: string; table: { label: string }; items: { nameSnapshot: string; quantity: number; unitPrice: string; lineTotal: string }[] }
+interface ApiResponse<T> { success: true; data: T; message?: string }
+interface MenuForm {
+  name: string;
+  description: string;
+  preparationDescription: string;
+  ingredients: string;
+  category: string;
+  price: number;
+  currency: string;
+  isAvailable: boolean;
+  sortOrder: number;
+}
+const blankMenu = (): MenuForm => ({ name: "", description: "", preparationDescription: "", ingredients: "", category: "", price: 0, currency: "INR", isAvailable: true, sortOrder: 0 });
+
+export function TableOrderingWorkspace() {
+  const { session, authorizedRequest } = useAuth();
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [form, setForm] = useState<MenuForm>(blankMenu);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
+  const [imageStorageConfigured, setImageStorageConfigured] = useState<boolean | null>(null);
+  const [editing, setEditing] = useState<MenuItem | null>(null);
+  const [menuEditorOpen, setMenuEditorOpen] = useState(false);
+  const [tableLabel, setTableLabel] = useState("");
+  const [selectedQr, setSelectedQr] = useState<Table | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [qrImageTableId, setQrImageTableId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const canManageMenu = session?.membership.permissions.includes("CATALOGUE_MANAGE") ?? false;
+  const canManageTables = session?.membership.permissions.includes("ORDER_MANAGE") ?? false;
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const [menu, tableList, orderList] = await Promise.all([
+        authorizedRequest<ApiResponse<MenuItem[]>>("/restaurant-ordering/menu"),
+        authorizedRequest<ApiResponse<Table[]>>("/restaurant-ordering/tables"),
+        authorizedRequest<ApiResponse<KitchenOrder[]>>("/restaurant-ordering/orders"),
+      ]);
+      setItems(menu.data);
+      setTables(tableList.data);
+      setOrders(orderList.data);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Unable to load your menu and tables.");
+    }
+  }, [authorizedRequest]);
+
+  useEffect(() => { const task = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(task); }, [load]);
+
+  useEffect(() => {
+    if (!canManageMenu) return;
+    let cancelled = false;
+    void authorizedRequest<ApiResponse<{ configured: boolean }>>("/restaurant-ordering/image-storage")
+      .then(response => { if (!cancelled) setImageStorageConfigured(response.data.configured); })
+      .catch(() => { if (!cancelled) setImageStorageConfigured(false); });
+    return () => { cancelled = true; };
+  }, [authorizedRequest, canManageMenu]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedQr) return;
+    const url = `${window.location.origin}/order/${encodeURIComponent(selectedQr.qrToken)}`;
+    void QRCode.toDataURL(url, { width: 280, margin: 2, errorCorrectionLevel: "Q" })
+      .then(image => { if (!cancelled) { setQrImage(image); setQrImageTableId(selectedQr.id); } })
+      .catch(() => { if (!cancelled) setError("Could not generate this table's QR code."); });
+    return () => { cancelled = true; };
+  }, [selectedQr]);
+
+  function openEditor(item?: MenuItem) {
+    setEditing(item ?? null);
+    setMenuEditorOpen(true);
+    setImageFile(null);
+    setImageRightsConfirmed(false);
+    setForm(item ? { name: item.name, description: item.description ?? "", preparationDescription: item.preparationDescription ?? "", ingredients: item.ingredients ?? "", category: item.category ?? "", price: Number(item.price), currency: item.currency, isAvailable: item.isAvailable, sortOrder: item.sortOrder } : blankMenu());
+    setError(""); setNotice("");
+  }
+
+  async function saveMenu(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    if (imageFile && !imageRightsConfirmed) { setError("Confirm that you own or have permission to use this photo."); setBusy(false); return; }
+    try {
+      const saved = await authorizedRequest<ApiResponse<MenuItem>>(editing ? `/restaurant-ordering/menu/${editing.id}` : "/restaurant-ordering/menu", {
+        method: editing ? "PUT" : "POST", body: JSON.stringify({ ...form, description: form.description || null, preparationDescription: form.preparationDescription || null, ingredients: form.ingredients || null, category: form.category || null }),
+      });
+      setEditing(saved.data);
+      if (imageFile) {
+        const upload = new FormData();
+        upload.append("image", imageFile);
+        upload.append("rightsConfirmed", "true");
+        await authorizedRequest<ApiResponse<{ imageUrl: string }>>(`/restaurant-ordering/menu/${saved.data.id}/image`, { method: "POST", body: upload });
+      }
+      setEditing(null); setMenuEditorOpen(false); setImageFile(null); setImageRightsConfirmed(false); setNotice(editing ? "Dish updated." : "Dish added to the menu."); await load();
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to save this dish."); }
+    finally { setBusy(false); }
+  }
+
+  async function archiveMenu(item: MenuItem) {
+    if (!window.confirm(`Remove ${item.name} from the active menu?`)) return;
+    try { await authorizedRequest(`/restaurant-ordering/menu/${item.id}`, { method: "DELETE" }); setNotice("Dish removed from the menu."); await load(); }
+    catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to remove this dish."); }
+  }
+
+  async function addTable(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      const created = await authorizedRequest<ApiResponse<Table>>("/restaurant-ordering/tables", { method: "POST", body: JSON.stringify({ label: tableLabel }) });
+      setTableLabel(""); setSelectedQr(created.data); setNotice("Table created. Its QR stays the same unless you remove the table."); await load();
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to create this table."); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleTable(table: Table) {
+    try {
+      await authorizedRequest<ApiResponse<Table>>(`/restaurant-ordering/tables/${table.id}`, { method: "PUT", body: JSON.stringify({ label: table.label, isActive: !table.isActive }) });
+      await load();
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to update this table."); }
+  }
+
+  async function advanceKitchenOrder(order: KitchenOrder, status: "PREPARING" | "READY" | "SERVED" | "CANCELLED") {
+    try {
+      await authorizedRequest<ApiResponse<KitchenOrder>>(`/restaurant-ordering/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      setNotice(`${order.orderNumber} ${status === "CANCELLED" ? "cancelled" : `moved to ${status.toLowerCase()}`}.`); await load();
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to update the kitchen order."); }
+  }
+
+  function cancelKitchenOrder(order: KitchenOrder) {
+    if (window.confirm(`Cancel order ${order.orderNumber}? This cannot be undone.`)) void advanceKitchenOrder(order, "CANCELLED");
+  }
+
+  async function copyQrLink(table: Table) {
+    const link = `${window.location.origin}/order/${encodeURIComponent(table.qrToken)}`;
+    try { await navigator.clipboard.writeText(link); setNotice("Customer menu link copied."); }
+    catch { setError("Clipboard access was blocked. You can open View QR and scan it instead."); }
+  }
+
+  return <div className="table-ordering-workspace">
+    <header className="project-heading"><div><p>Restaurant operations · Beta setup</p><h2>Table ordering</h2><span>Add menu dishes and create one permanent QR code per restaurant table.</span></div></header>
+    <div className="restaurant-beta-notice"><strong>Beta ordering</strong><span>Guests can scan a table QR and submit orders. Online payments and diner accounts are not enabled; orders remain unpaid and are settled at the restaurant.</span></div>
+    {error && <div className="dashboard-notice error" role="alert">{error}</div>}{notice && <div className="dashboard-notice success" role="status">{notice}</div>}
+    <div className="restaurant-ordering-grid">
+      <section className="restaurant-ordering-panel"><header><div><p>Menu management</p><h3>Dishes ({items.length})</h3></div>{canManageMenu && <button type="button" onClick={() => openEditor()}>+ Add dish</button>}</header>
+        {items.length ? <div className="restaurant-dish-list">{items.map(item => <article key={item.id}>
+          {item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" /> : <div className="restaurant-dish-placeholder" aria-hidden="true">🍽</div>}
+          <div className="restaurant-dish-copy"><div><h4>{item.name}</h4><span>{new Intl.NumberFormat("en-IN", { style: "currency", currency: item.currency }).format(Number(item.price))}</span></div>
+            <p>{item.description || "No customer-facing description yet."}</p>{item.preparationDescription && <small>Preparation: {item.preparationDescription}</small>}
+            {item.ingredients && <small>Ingredients: {item.ingredients}</small>}<small>{item.category || "Uncategorized"} · {item.isAvailable ? "Available" : "Unavailable"}</small>
+          </div>{canManageMenu && <div className="restaurant-dish-actions"><button type="button" onClick={() => openEditor(item)}>Edit</button><button type="button" onClick={() => void archiveMenu(item)}>Remove</button></div>}
+        </article>)}</div> : <div className="restaurant-empty"><strong>No dishes added</strong><p>Add a dish name, optional photo, description, preparation notes and price.</p></div>}
+      </section>
+      <section className="restaurant-ordering-panel"><header><div><p>Table setup</p><h3>Permanent table QR codes ({tables.length})</h3></div></header>
+        {canManageTables && <form className="restaurant-table-form" onSubmit={addTable}><label htmlFor="restaurant-table-label">Table name or number</label><div><input id="restaurant-table-label" value={tableLabel} maxLength={80} required placeholder="e.g. Table 1" onChange={event => setTableLabel(event.target.value)} /><button disabled={busy || !tableLabel.trim()}>Add table</button></div></form>}
+        {tables.length ? <div className="restaurant-table-list">{tables.map(table => <article key={table.id}><div><strong>{table.label}</strong><small>{table.isActive ? "Active QR" : "Paused"}</small></div><button type="button" onClick={() => setSelectedQr(table)}>View QR</button>{canManageTables && <button type="button" onClick={() => void toggleTable(table)}>{table.isActive ? "Pause" : "Activate"}</button>}</article>)}</div> : <div className="restaurant-empty"><strong>No tables yet</strong><p>Create a table to generate its stable QR code.</p></div>}
+      </section>
+    </div>
+    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3></div><button type="button" onClick={() => void load()}>Refresh</button></header>
+      {orders.length ? <div className="restaurant-kitchen-list">{orders.map(order => {
+        const next = order.status === "CONFIRMED" ? "PREPARING" : order.status === "PREPARING" ? "READY" : order.status === "READY" ? "SERVED" : null;
+        return <article key={order.id}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>
+          <ul>{order.items.map((item,index) => <li key={`${order.id}-${index}`}><span>{item.quantity} × {item.nameSnapshot}</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(item.lineTotal))}</strong></li>)}</ul>
+          <footer><strong>Total {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(order.total))}</strong>{!order.paidAt && order.status !== "CANCELLED" && <small>Unpaid · settle at restaurant</small>}{next ? <button type="button" onClick={() => void advanceKitchenOrder(order, next)}>{next === "PREPARING" ? "Start preparing" : next === "READY" ? "Mark ready" : "Mark served"}</button> : order.status === "AWAITING_PAYMENT" ? <small>Awaiting customer payment.</small> : null}{order.status === "CONFIRMED" && <button className="restaurant-order-cancel-button" type="button" onClick={() => cancelKitchenOrder(order)}>Cancel order</button>}</footer>
+        </article>;
+      })}</div> : <div className="restaurant-empty"><strong>No table orders yet</strong><p>Customer orders will appear here. Payment-pending orders cannot be started by the kitchen.</p></div>}
+    </section>
+    {menuEditorOpen ? <div className="agent-modal" role="presentation"><form className="agent-dialog restaurant-menu-dialog" onSubmit={saveMenu}>
+      <header><div><p>Customer-facing menu</p><h3>{editing ? "Edit dish" : "Add a dish"}</h3></div><button type="button" aria-label="Close" onClick={() => setMenuEditorOpen(false)}>×</button></header>
+      <label>Name<input required maxLength={160} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
+      <label>Dish photo (JPEG, PNG, or WebP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={imageStorageConfigured !== true || busy} onChange={event => { setImageFile(event.target.files?.[0] ?? null); setImageRightsConfirmed(false); }} /></label>
+      {imageStorageConfigured === false && <small role="status">Photo upload storage isn’t configured for this environment yet. You can still save the dish details.</small>}
+      {imageStorageConfigured === null && <small role="status">Checking photo storage…</small>}
+      <p className="restaurant-image-rights-note">Dish photos are shown publicly on the QR menu. Upload only a photo you own or have permission to use.</p>
+      {imageFile && <label className="restaurant-image-rights-check"><input type="checkbox" checked={imageRightsConfirmed} onChange={event => setImageRightsConfirmed(event.target.checked)} /> I confirm that I own this photo or have permission to use it.</label>}
+      <label>Description<textarea rows={3} maxLength={1000} value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
+      <label>How it is prepared<textarea rows={3} maxLength={3000} value={form.preparationDescription} onChange={event => setForm({ ...form, preparationDescription: event.target.value })} /></label>
+      <label>Ingredients<textarea rows={2} maxLength={2000} value={form.ingredients} onChange={event => setForm({ ...form, ingredients: event.target.value })} /></label>
+      <div className="restaurant-menu-inline"><label>Category<input maxLength={80} value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} /></label><label>Price (INR)<input required type="number" min="0" max="1000000" step="0.01" value={form.price} onChange={event => setForm({ ...form, price: Number(event.target.value) })} /></label></div>
+      <label className="restaurant-availability"><input type="checkbox" checked={form.isAvailable} onChange={event => setForm({ ...form, isAvailable: event.target.checked })} /> Available to order</label>
+      <footer><button type="button" onClick={() => setMenuEditorOpen(false)}>Cancel</button><button type="submit" disabled={busy}>{busy ? "Saving…" : "Save dish"}</button></footer>
+    </form></div> : null}
+    {selectedQr && <div className="agent-modal" role="presentation"><section className="agent-dialog restaurant-qr-dialog" aria-labelledby="restaurant-qr-heading">
+      <header><div><p>Permanent table code</p><h3 id="restaurant-qr-heading">{selectedQr.label}</h3></div><button type="button" aria-label="Close QR" onClick={() => setSelectedQr(null)}>×</button></header>
+      {qrImage && qrImageTableId === selectedQr.id ? <img className="restaurant-qr-image" src={qrImage} alt={`QR code for ${selectedQr.label}`} /> : <p>Generating QR…</p>}
+      <p>Each scan opens this table’s menu and starts a new table session.</p>
+      <footer><button type="button" onClick={() => void copyQrLink(selectedQr)}>Copy menu link</button><button type="button" onClick={() => window.print()} disabled={!qrImage || qrImageTableId !== selectedQr.id}>Print QR</button></footer>
+    </section></div>}
+  </div>;
+}

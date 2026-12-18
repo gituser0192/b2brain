@@ -21,8 +21,8 @@ describe("workspace Agent guided setup", () => {
 
   it("assesses every registered service once and returns at most five verified steps", async () => {
     const result = await assessWorkspaceSetup(context, "Help me set up my business");
-    expect(result.areas).toHaveLength(21);
-    expect(new Set(result.areas.map((area) => area.key)).size).toBe(21);
+    expect(result.areas).toHaveLength(22);
+    expect(new Set(result.areas.map((area) => area.key)).size).toBe(22);
     expect(result.steps.length).toBeLessThanOrEqual(5);
     expect(result).toMatchObject({ mutationPerformed: false, externalCallPerformed: false });
     expect(reads.customers).toHaveBeenCalledWith({ where: { organizationId: context.organizationId, deletedAt: null } });

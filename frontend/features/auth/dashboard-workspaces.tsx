@@ -25,6 +25,7 @@ export type ActiveView =
   | "finance"
   | "catalogue"
   | "orders"
+  | "restaurantOrdering"
   | "inventory"
   | "marketing"
   | "analysis"

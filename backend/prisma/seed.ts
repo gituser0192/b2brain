@@ -842,6 +842,27 @@ async function seed() {
     },
   });
   await prisma.service.upsert({
+    where: { code: "TABLE_ORDERING" },
+    update: {
+      name: "Restaurant Table Ordering",
+      description: "Dine-in ordering from permanent table QR codes, with restaurant-managed menus and unpaid orders.",
+      status: "DRAFT",
+      iconKey: "Q",
+      routePath: null,
+      sortOrder: 27,
+      archivedAt: null,
+    },
+    create: {
+      code: "TABLE_ORDERING",
+      name: "Restaurant Table Ordering",
+      description: "Dine-in ordering from permanent table QR codes, with restaurant-managed menus and unpaid orders.",
+      status: "DRAFT",
+      iconKey: "Q",
+      routePath: null,
+      sortOrder: 27,
+    },
+  });
+  await prisma.service.upsert({
     where: { code: "INVENTORY" },
     update: {
       name: "Inventory & Stock Management",

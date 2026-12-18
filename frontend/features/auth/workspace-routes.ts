@@ -5,6 +5,7 @@ export const primaryViewRoutes: Partial<Record<ActiveView, string>> = {
   crm: "/crm",
   projects: "/projects",
   finance: "/finance",
+  restaurantOrdering: "/restaurant-ordering",
   automation: "/automation",
   employees: "/people",
   b2agent: "/agent",

@@ -377,6 +377,15 @@ enum FulfilmentStatus {
   NOT_REQUIRED
 }
 
+enum RestaurantOrderStatus {
+  AWAITING_PAYMENT
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
 enum StockMovementType {
   OPENING
   RECEIPT
@@ -907,6 +916,10 @@ model User {
   integrationAuthorizationStates IntegrationAuthorizationState[]
   refreshSessions                RefreshSession[]
   passwordResetTokens            PasswordResetToken[]
+  restaurantMenuItemsCreated     RestaurantMenuItem[]             @relation("RestaurantMenuItemCreatedBy")
+  restaurantMenuItemsUpdated     RestaurantMenuItem[]             @relation("RestaurantMenuItemUpdatedBy")
+  restaurantTablesCreated        RestaurantTable[]                 @relation("RestaurantTableCreatedBy")
+  restaurantTablesUpdated        RestaurantTable[]                 @relation("RestaurantTableUpdatedBy")
   invitationsSent                MembershipInvitation[]          @relation("InvitationSender")
   organizationServicesCreated    OrganizationService[]           @relation("OrganizationServiceCreatedBy")
   organizationServicesUpdated    OrganizationService[]           @relation("OrganizationServiceUpdatedBy")
@@ -1122,6 +1135,10 @@ model Organization {
   expenses                       Expense[]
   catalogueItems                 CatalogueItem[]
   orders                         Order[]
+  restaurantMenuItems            RestaurantMenuItem[]
+  restaurantTables               RestaurantTable[]
+  restaurantTableSessions        RestaurantTableSession[]
+  restaurantOrders               RestaurantOrder[]
   warehouses                     Warehouse[]
   stockLevels                    StockLevel[]
   stockMovements                 StockMovement[]
@@ -1247,6 +1264,112 @@ model PasswordResetToken {
 
   @@index([userId, usedAt])
   @@index([expiresAt])
+}
+
+model RestaurantMenuItem {
+  id                    String       @id @default(uuid()) @db.Uuid
+  organizationId        String       @db.Uuid
+  name                  String
+  description           String?
+  preparationDescription String?
+  ingredients           String?
+  imageUrl              String?
+  imageKey              String?
+  category              String?
+  price                 Decimal      @db.Decimal(18, 2)
+  currency              String       @default("INR")
+  isAvailable           Boolean      @default(true)
+  sortOrder             Int          @default(0)
+  createdById           String       @db.Uuid
+  updatedById           String       @db.Uuid
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  deletedAt             DateTime?
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy             User         @relation("RestaurantMenuItemCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy             User         @relation("RestaurantMenuItemUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, isAvailable, deletedAt, sortOrder])
+  @@index([organizationId, category, deletedAt])
+}
+
+model RestaurantTable {
+  id             String                   @id @default(uuid()) @db.Uuid
+  organizationId String                   @db.Uuid
+  label          String
+  qrToken        String                   @unique
+  isActive       Boolean                  @default(true)
+  createdById    String                   @db.Uuid
+  updatedById    String                   @db.Uuid
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  deletedAt      DateTime?
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User                     @relation("RestaurantTableCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy      User                     @relation("RestaurantTableUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  sessions       RestaurantTableSession[]
+  orders         RestaurantOrder[]         @relation("RestaurantOrderTable")
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, label])
+  @@index([organizationId, isActive, deletedAt])
+}
+
+model RestaurantTableSession {
+  id              String         @id @default(uuid()) @db.Uuid
+  organizationId  String         @db.Uuid
+  tableId         String         @db.Uuid
+  tokenHash       String         @unique
+  expiresAt       DateTime
+  closedAt        DateTime?
+  createdAt       DateTime       @default(now())
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  table           RestaurantTable @relation(fields: [tableId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  order           RestaurantOrder?
+
+  @@unique([id, organizationId, tableId])
+  @@index([organizationId, tableId, expiresAt])
+  @@index([organizationId, closedAt, expiresAt])
+}
+
+model RestaurantOrder {
+  id             String                 @id @default(uuid()) @db.Uuid
+  organizationId String                 @db.Uuid
+  tableId        String                 @db.Uuid
+  sessionId      String                 @unique @db.Uuid
+  orderNumber    String
+  status         RestaurantOrderStatus  @default(AWAITING_PAYMENT)
+  currency       String
+  subtotal       Decimal                @db.Decimal(18, 2)
+  total          Decimal                @db.Decimal(18, 2)
+  paidAt         DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  table          RestaurantTable        @relation("RestaurantOrderTable", fields: [tableId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  session        RestaurantTableSession @relation(fields: [sessionId, organizationId, tableId], references: [id, organizationId, tableId], onDelete: Restrict)
+  items          RestaurantOrderItem[]
+
+  @@unique([organizationId, orderNumber])
+  @@unique([sessionId, organizationId, tableId])
+  @@unique([id, organizationId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, tableId, createdAt])
+}
+
+model RestaurantOrderItem {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  orderId        String          @db.Uuid
+  nameSnapshot   String
+  description    String?
+  quantity       Int
+  unitPrice      Decimal         @db.Decimal(18, 2)
+  lineTotal      Decimal         @db.Decimal(18, 2)
+  createdAt      DateTime        @default(now())
+  order          RestaurantOrder @relation(fields: [orderId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, orderId])
 }
 
 model Role {

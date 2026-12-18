@@ -4,11 +4,11 @@ import { organizationServiceAssignmentSchema, servicePlanSchema } from "../src/m
 import { ServiceCatalogueService } from "../src/modules/services/service.service.js";
 
 describe("code-owned service maturity", () => {
-  it("classifies all 21 services as seven Available and fourteen Beta", () => {
+  it("classifies all 22 services as seven Available and fifteen Beta", () => {
     const entries = Object.values(serviceMaturityRegistry);
-    expect(entries).toHaveLength(21);
+    expect(entries).toHaveLength(22);
     expect(entries.filter((item) => item.maturity === "AVAILABLE")).toHaveLength(7);
-    expect(entries.filter((item) => item.maturity === "BETA")).toHaveLength(14);
+    expect(entries.filter((item) => item.maturity === "BETA")).toHaveLength(15);
     expect(entries.every((item) => item.availabilityNote && item.maturityLabel && item.sellability)).toBe(true);
   });
 

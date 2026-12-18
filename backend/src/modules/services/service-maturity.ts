@@ -27,6 +27,7 @@ export const serviceMaturityRegistry = {
   STAY: beta("Beta stay-management capability; no primary workspace shortcut is available yet."),
   CALENDAR: beta("Beta calendar workspace for appointments and schedules.", true),
   ORDERS: beta("Beta order-management capability; no primary workspace shortcut is available yet."),
+  TABLE_ORDERING: beta("Beta table ordering supports QR menus and unpaid orders; online payments and diner accounts are not enabled.", true),
   INVENTORY: beta("Beta inventory capability; no primary workspace shortcut is available yet."),
   PROCUREMENT: beta("Beta procurement capability; no primary workspace shortcut is available yet."),
   PEOPLE: beta("Beta workspace for organization-scoped employee records.", true),

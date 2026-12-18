@@ -2,6 +2,18 @@ import "dotenv/config";
 import { z } from "zod";
 
 const durationPattern = /^\d+[smhd]$/;
+export function isAllowedRestaurantImageEndpoint(value: string, nodeEnv: string) {
+  try {
+    const url = new URL(value);
+    const originOnly = !url.username && !url.password && !url.search && !url.hash && (url.pathname === "/" || url.pathname === "");
+    if (!originOnly) return false;
+    if (url.protocol === "https:") return true;
+    return nodeEnv === "development" && url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -25,6 +37,11 @@ const envSchema = z
         "Must be a PostgreSQL URL",
       )
       .optional(),
+    RESTAURANT_IMAGE_BUCKET: z.string().optional().transform((value) => value?.trim() || undefined),
+    RESTAURANT_IMAGE_S3_ENDPOINT: z.string().optional().transform((value) => value?.trim() || undefined).refine((value) => !value || isAllowedRestaurantImageEndpoint(value, process.env.NODE_ENV ?? "development"), "Use an HTTPS origin (loopback HTTP only in development)"),
+    RESTAURANT_IMAGE_S3_REGION: z.string().optional().transform((value) => value?.trim() || undefined),
+    RESTAURANT_IMAGE_S3_ACCESS_KEY_ID: z.string().optional().transform((value) => value?.trim() || undefined),
+    RESTAURANT_IMAGE_S3_SECRET_ACCESS_KEY: z.string().optional().transform((value) => value?.trim() || undefined),
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
     ADDITIONAL_FRONTEND_ORIGIN: z.string().url().optional().transform((value) => value || undefined).refine(
       (value) => !value || new URL(value).origin === value,

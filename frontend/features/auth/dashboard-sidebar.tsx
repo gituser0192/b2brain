@@ -18,7 +18,10 @@ const groups: NavigationGroup[] = [
     { key: "employees", label: "People", icon: "E", service: "PEOPLE", permission: "EMPLOYEE_VIEW" },
     { key: "calendar", label: "Calendar", icon: "K", service: "CALENDAR", permission: "CALENDAR_VIEW" },
   ] },
-  { label: "Money", items: [{ key: "finance", label: "Finance", icon: "F", service: "FINANCE", permission: "FINANCE_VIEW" }] },
+  { label: "Money", items: [
+    { key: "finance", label: "Finance", icon: "F", service: "FINANCE", permission: "FINANCE_VIEW" },
+    { key: "restaurantOrdering", label: "Table Ordering", icon: "QR", service: "TABLE_ORDERING", permission: "ORDER_VIEW" },
+  ] },
   { label: "Intelligence", items: [
     { key: "b2agent", label: "Business Agent", icon: "✦", service: "B2BRAIN_AGENT" },
     { key: "analysis", label: "Business Analysis", icon: "B", service: "BUSINESS_ANALYSIS", permission: "ANALYSIS_VIEW" },

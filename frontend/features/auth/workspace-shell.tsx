@@ -16,6 +16,7 @@ const guarded: Partial<Record<ActiveView, { service?: string; permission?: strin
   crm: { service: "CRM", permission: "CRM_VIEW" },
   projects: { service: "PROJECTS", permission: "PROJECT_VIEW" },
   finance: { service: "FINANCE", permission: "FINANCE_VIEW" },
+  restaurantOrdering: { service: "TABLE_ORDERING", permission: "ORDER_VIEW" },
   automation: { service: "AUTOMATION", permission: "AUTOMATION_VIEW" },
   employees: { service: "PEOPLE", permission: "EMPLOYEE_VIEW" },
   b2agent: { service: "B2BRAIN_AGENT" },
@@ -27,6 +28,7 @@ function viewFromPath(pathname: string, legacyView: string | null, settingsSecti
   if (pathname.startsWith("/crm")) return "crm";
   if (pathname.startsWith("/projects")) return "projects";
   if (pathname.startsWith("/finance")) return "finance";
+  if (pathname.startsWith("/restaurant-ordering")) return "restaurantOrdering";
   if (pathname.startsWith("/automation")) return "automation";
   if (pathname.startsWith("/people")) return "employees";
   if (pathname.startsWith("/agent")) return "b2agent";
