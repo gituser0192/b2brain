@@ -22,6 +22,8 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
   const [sessionToken, setSessionToken] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [placedOrder, setPlacedOrder] = useState<TabState["order"]>();
   const [submitting, setSubmitting] = useState(false);
   const [statusError, setStatusError] = useState("");
@@ -92,11 +94,11 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
     try {
       const response = await apiRequest<OrderResponse>(`/public/restaurant-ordering/tables/${encodeURIComponent(qrToken)}/orders`, {
         method: "POST",
-        body: JSON.stringify({ sessionToken, items: cart.map(line => ({ menuItemId: line.item.id, quantity: line.quantity })) }),
+        body: JSON.stringify({ sessionToken, customerName: customerName.trim(), customerPhone: customerPhone.trim(), items: cart.map(line => ({ menuItemId: line.item.id, quantity: line.quantity })) }),
       });
       const confirmation = response.data;
       sessionStorage.setItem(`sathos:restaurant-table:${qrToken}`, JSON.stringify({ order: confirmation, sessionToken } satisfies TabState));
-      setPlacedOrder(confirmation); setSessionReady(false); setQuantities({});
+      setPlacedOrder(confirmation); setSessionReady(false); setQuantities({}); setCustomerName(""); setCustomerPhone("");
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Unable to send this order. Please ask restaurant staff for help.");
     } finally { setSubmitting(false); }
@@ -121,6 +123,12 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
         </div>
       </article>;
     })}</section> : <section className="public-table-message"><h2>Menu is being prepared</h2><p>Please ask a restaurant team member for help.</p></section>}
-    {cart.length > 0 && <section className="public-table-cart" aria-label="Your order"><div><h2>Your order</h2><ul>{cart.map(({ item, quantity }) => <li key={item.id}><span>{quantity} × {item.name}</span><strong>{money(Number(item.price) * quantity, item.currency)}</strong></li>)}</ul><p><span>Total</span><strong>{money(total, cart[0]!.item.currency)}</strong></p></div><button type="button" disabled={!sessionReady || submitting} onClick={() => void submitOrder()}>{submitting ? "Sending order…" : "Place order · pay at restaurant"}</button></section>}
+    {cart.length > 0 && <section className="public-table-cart" aria-label="Your order"><div><h2>Your order</h2><ul>{cart.map(({ item, quantity }) => <li key={item.id}><span>{quantity} × {item.name}</span><strong>{money(Number(item.price) * quantity, item.currency)}</strong></li>)}</ul><p><span>Total</span><strong>{money(total, cart[0]!.item.currency)}</strong></p></div>
+      <form className="public-table-contact" onSubmit={event => { event.preventDefault(); void submitOrder(); }}>
+        <h3>Customer details</h3><label>Full name (required)<input required minLength={2} maxLength={100} autoComplete="name" value={customerName} onChange={event => setCustomerName(event.target.value)} /></label>
+        <label>Mobile number (required)<input required type="tel" maxLength={30} autoComplete="tel" placeholder="e.g. +91 98765 43210" value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} /></label>
+        <small>Shared with restaurant staff to manage your order.</small>
+        <button type="submit" disabled={!sessionReady || submitting}>{submitting ? "Sending order…" : "Place order · pay at restaurant"}</button>
+      </form></section>}
   </main>;
 }

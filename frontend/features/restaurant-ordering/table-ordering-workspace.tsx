@@ -25,7 +25,7 @@ interface MenuItem {
 }
 interface Table { id: string; label: string; qrToken: string; isActive: boolean }
 type KitchenStatus = "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "SERVED" | "CANCELLED";
-interface KitchenOrder { id: string; orderNumber: string; status: KitchenStatus; currency: string; total: string; paidAt: string | null; createdAt: string; table: { label: string }; items: { nameSnapshot: string; quantity: number; unitPrice: string; lineTotal: string }[] }
+interface KitchenOrder { id: string; orderNumber: string; status: KitchenStatus; currency: string; total: string; paidAt: string | null; customerName?: string | null; customerPhone?: string | null; createdAt: string; table: { label: string }; items: { nameSnapshot: string; quantity: number; unitPrice: string; lineTotal: string }[] }
 interface ApiResponse<T> { success: true; data: T; message?: string }
 interface RestaurantPlan { tier: "BASIC" | "STANDARD" | "PREMIUM" | null; tableLimit: number | null; reports: boolean; advancedReports: boolean }
 interface OrderReport { totals: { currency: string; _count: { _all: number }; _sum: { total: string | null } }[]; dishes: { nameSnapshot: string; _sum: { quantity: number | null } }[] }
@@ -251,6 +251,7 @@ export function TableOrderingWorkspace() {
       {orders.length ? <div className="restaurant-kitchen-list">{orders.map(order => {
         const next = order.status === "CONFIRMED" ? "PREPARING" : order.status === "PREPARING" ? "READY" : order.status === "READY" ? "SERVED" : null;
         return <article key={order.id}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>
+          {(order.customerName || order.customerPhone) && <p><strong>Customer:</strong> {order.customerName} · {order.customerPhone}</p>}
           <ul>{order.items.map((item,index) => <li key={`${order.id}-${index}`}><span>{item.quantity} × {item.nameSnapshot}</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(item.lineTotal))}</strong></li>)}</ul>
           <footer><strong>Total {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(order.total))}</strong>{isOwner && order.status !== "CANCELLED" && order.status !== "AWAITING_PAYMENT" && <label>Payment <select aria-label={`Payment status for ${order.orderNumber}`} disabled={busy} value={order.paidAt ? "PAID" : "UNPAID"} onChange={event => void updatePayment(order, event.target.value as "PAID" | "UNPAID")}><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option></select></label>}{next ? <button type="button" onClick={() => void advanceKitchenOrder(order, next)}>{next === "PREPARING" ? "Start preparing" : next === "READY" ? "Mark ready" : "Mark served"}</button> : order.status === "AWAITING_PAYMENT" ? <small>Awaiting customer payment.</small> : null}{order.status === "CONFIRMED" && !order.paidAt && <button className="restaurant-order-cancel-button" type="button" onClick={() => cancelKitchenOrder(order)}>Cancel order</button>}</footer>
         </article>;
