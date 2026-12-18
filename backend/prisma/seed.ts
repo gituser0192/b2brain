@@ -846,7 +846,7 @@ async function seed() {
     update: {
       name: "Restaurant Table Ordering",
       description: "Dine-in ordering from permanent table QR codes, with restaurant-managed menus and unpaid orders.",
-      status: "DRAFT",
+      status: "ACTIVE",
       iconKey: "Q",
       routePath: null,
       sortOrder: 27,
@@ -856,7 +856,7 @@ async function seed() {
       code: "TABLE_ORDERING",
       name: "Restaurant Table Ordering",
       description: "Dine-in ordering from permanent table QR codes, with restaurant-managed menus and unpaid orders.",
-      status: "DRAFT",
+      status: "ACTIVE",
       iconKey: "Q",
       routePath: null,
       sortOrder: 27,
