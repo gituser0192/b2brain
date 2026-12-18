@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const restaurantPlanSchema = z.object({ tier: z.enum(["BASIC", "STANDARD", "PREMIUM"]) }).strict();
+
 export const organizationServiceAssignmentSchema = z.object({ enabled: z.boolean() }).strict();
 
 export const createPlatformInvitationSchema = z.object({

@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Uploaded dish photos are served from the restaurant's configured image storage. */
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import { ApiError } from "@/services/api-client";
 import { useAuth } from "@/features/auth/auth-context";
@@ -24,6 +24,8 @@ interface Table { id: string; label: string; qrToken: string; isActive: boolean 
 type KitchenStatus = "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "SERVED" | "CANCELLED";
 interface KitchenOrder { id: string; orderNumber: string; status: KitchenStatus; currency: string; total: string; paidAt: string | null; createdAt: string; table: { label: string }; items: { nameSnapshot: string; quantity: number; unitPrice: string; lineTotal: string }[] }
 interface ApiResponse<T> { success: true; data: T; message?: string }
+interface RestaurantPlan { tier: "BASIC" | "STANDARD" | "PREMIUM" | null; tableLimit: number | null; reports: boolean; advancedReports: boolean }
+interface OrderReport { totals: { currency: string; _count: { _all: number }; _sum: { total: string | null } }[]; dishes: { nameSnapshot: string; _sum: { quantity: number | null } }[] }
 interface MenuForm {
   name: string;
   description: string;
@@ -42,6 +44,8 @@ export function TableOrderingWorkspace() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [plan, setPlan] = useState<RestaurantPlan | null>(null);
+  const [report, setReport] = useState<OrderReport | null>(null);
   const [form, setForm] = useState<MenuForm>(blankMenu);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
@@ -55,10 +59,13 @@ export function TableOrderingWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const refreshingOrders = useRef(false);
+  const orderRevision = useRef(0);
   const canManageMenu = session?.membership.permissions.includes("CATALOGUE_MANAGE") ?? false;
   const canManageTables = session?.membership.permissions.includes("ORDER_MANAGE") ?? false;
 
   const load = useCallback(async () => {
+    const revision = orderRevision.current;
     setError("");
     try {
       const [menu, tableList, orderList] = await Promise.all([
@@ -68,13 +75,43 @@ export function TableOrderingWorkspace() {
       ]);
       setItems(menu.data);
       setTables(tableList.data);
-      setOrders(orderList.data);
+      if (revision === orderRevision.current) setOrders(orderList.data);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Unable to load your menu and tables.");
     }
   }, [authorizedRequest]);
 
+  const refreshOrders = useCallback(async () => {
+    if (refreshingOrders.current) return;
+    refreshingOrders.current = true;
+    const revision = orderRevision.current;
+    try {
+      const response = await authorizedRequest<ApiResponse<KitchenOrder[]>>("/restaurant-ordering/orders");
+      if (revision === orderRevision.current) setOrders(response.data);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Unable to refresh kitchen orders.");
+    } finally {
+      refreshingOrders.current = false;
+    }
+  }, [authorizedRequest]);
+
   useEffect(() => { const task = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(task); }, [load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => void refreshOrders(), 5_000);
+    return () => window.clearInterval(timer);
+  }, [refreshOrders]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void authorizedRequest<ApiResponse<RestaurantPlan>>("/restaurant-ordering/plan").then(response => { if (!cancelled) setPlan(response.data); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [authorizedRequest]);
+
+  async function loadReport() {
+    try { setReport((await authorizedRequest<ApiResponse<OrderReport>>("/restaurant-ordering/report")).data); }
+    catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to load the order report."); }
+  }
 
   useEffect(() => {
     if (!canManageMenu) return;
@@ -147,8 +184,10 @@ export function TableOrderingWorkspace() {
 
   async function advanceKitchenOrder(order: KitchenOrder, status: "PREPARING" | "READY" | "SERVED" | "CANCELLED") {
     try {
-      await authorizedRequest<ApiResponse<KitchenOrder>>(`/restaurant-ordering/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
-      setNotice(`${order.orderNumber} ${status === "CANCELLED" ? "cancelled" : `moved to ${status.toLowerCase()}`}.`); await load();
+      const updated = await authorizedRequest<ApiResponse<KitchenOrder>>(`/restaurant-ordering/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      orderRevision.current += 1;
+      setOrders(current => current.map(entry => entry.id === updated.data.id ? updated.data : entry));
+      setNotice(`${order.orderNumber} ${status === "CANCELLED" ? "cancelled" : `moved to ${status.toLowerCase()}`}.`); await refreshOrders();
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to update the kitchen order."); }
   }
 
@@ -165,6 +204,9 @@ export function TableOrderingWorkspace() {
   return <div className="table-ordering-workspace">
     <header className="project-heading"><div><p>Restaurant operations · Beta setup</p><h2>Table ordering</h2><span>Add menu dishes and create one permanent QR code per restaurant table.</span></div></header>
     <div className="restaurant-beta-notice"><strong>Beta ordering</strong><span>Guests can scan a table QR and submit orders. Online payments and diner accounts are not enabled; orders remain unpaid and are settled at the restaurant.</span></div>
+    {plan && <section className="restaurant-ordering-panel"><header><div><p>Restaurant plan</p><h3>{plan.tier ? `${plan.tier} · ${tables.length}/${plan.tableLimit} tables` : `Not assigned · ${tables.length} tables`}</h3></div>{plan.reports && <button type="button" onClick={() => void loadReport()}>View order report</button>}</header>
+      {report && <div role="status"><h4>All-time order totals (not payments collected)</h4>{report.totals.map(row => <p key={row.currency}>{row._count._all} orders · {row.currency} {Number(row._sum.total ?? 0).toLocaleString("en-IN")}</p>)}{!report.totals.length && <p>No orders yet.</p>}{plan.advancedReports && report.dishes.map(row => <p key={row.nameSnapshot}>{row.nameSnapshot} · {row._sum.quantity ?? 0} ordered</p>)}</div>}
+    </section>}
     {error && <div className="dashboard-notice error" role="alert">{error}</div>}{notice && <div className="dashboard-notice success" role="status">{notice}</div>}
     <div className="restaurant-ordering-grid">
       <section className="restaurant-ordering-panel"><header><div><p>Menu management</p><h3>Dishes ({items.length})</h3></div>{canManageMenu && <button type="button" onClick={() => openEditor()}>+ Add dish</button>}</header>
@@ -181,7 +223,7 @@ export function TableOrderingWorkspace() {
         {tables.length ? <div className="restaurant-table-list">{tables.map(table => <article key={table.id}><div><strong>{table.label}</strong><small>{table.isActive ? "Active QR" : "Paused"}</small></div><button type="button" onClick={() => setSelectedQr(table)}>View QR</button>{canManageTables && <button type="button" onClick={() => void toggleTable(table)}>{table.isActive ? "Pause" : "Activate"}</button>}</article>)}</div> : <div className="restaurant-empty"><strong>No tables yet</strong><p>Create a table to generate its stable QR code.</p></div>}
       </section>
     </div>
-    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3></div><button type="button" onClick={() => void load()}>Refresh</button></header>
+    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3><small>Auto-refreshes every 5 seconds</small></div><button type="button" onClick={() => void refreshOrders()}>Refresh now</button></header>
       {orders.length ? <div className="restaurant-kitchen-list">{orders.map(order => {
         const next = order.status === "CONFIRMED" ? "PREPARING" : order.status === "PREPARING" ? "READY" : order.status === "READY" ? "SERVED" : null;
         return <article key={order.id}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>

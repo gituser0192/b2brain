@@ -8,6 +8,7 @@ import { validateBody } from "../../middleware/validate.js";
 import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantMenuItemSchema, restaurantOrderNumberSchema, restaurantOrderSchema, restaurantQrTokenSchema, restaurantTableSchema, restaurantTableSessionTokenSchema, restaurantTableUpdateSchema, type RestaurantKitchenStatusInput, type RestaurantMenuItemInput, type RestaurantOrderInput, type RestaurantTableInput, type RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 import { restaurantImageStorage } from "./restaurant-image-storage.js";
 import { TableOrderingService } from "./table-ordering.service.js";
+import { getRestaurantPlan } from "./restaurant-plans.js";
 
 const service = new TableOrderingService();
 const menuImageUpload = multer({
@@ -33,6 +34,8 @@ function qrToken(request: Parameters<RequestHandler>[0]) {
 
 export const tableOrderingRouter = Router();
 tableOrderingRouter.use(requireAuth, requireActiveContext, requireEnabledService("TABLE_ORDERING"));
+tableOrderingRouter.get("/plan", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await getRestaurantPlan(auth(request).organizationId))));
+tableOrderingRouter.get("/report", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.orderReport(auth(request).organizationId))));
 tableOrderingRouter.get("/image-storage", requirePermission("CATALOGUE_MANAGE"), (_request, response) => response.json(success({ configured: restaurantImageStorage.isConfigured })));
 tableOrderingRouter.get("/menu", requirePermission("CATALOGUE_VIEW"), async (request, response) => response.json(success(await service.listMenu(auth(request).organizationId))));
 tableOrderingRouter.post("/menu", requirePermission("CATALOGUE_MANAGE"), validateBody(restaurantMenuItemSchema), async (request, response) => {

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import { restaurantImageStorage as imageStorage } from "./restaurant-image-storage.js";
+import { getRestaurantPlan } from "./restaurant-plans.js";
 import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
@@ -53,8 +54,23 @@ export class TableOrderingService {
     if ((await prisma.restaurantMenuItem.updateMany({ where: { id, organizationId, deletedAt: null }, data: { deletedAt: new Date(), updatedById: userId } })).count !== 1) throw new AppError(404, "Menu item was not found.", "RESTAURANT_MENU_ITEM_NOT_FOUND");
   }
 
-  createTable(organizationId: string, userId: string, input: RestaurantTableInput) {
-    return prisma.restaurantTable.create({ data: { organizationId, label: input.label, qrToken: randomBytes(32).toString("base64url"), createdById: userId, updatedById: userId } });
+  async createTable(organizationId: string, userId: string, input: RestaurantTableInput) {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${organizationId}::uuid FOR UPDATE`;
+      const plan = await getRestaurantPlan(organizationId, tx);
+      const count = await tx.restaurantTable.count({ where: { organizationId, deletedAt: null } });
+      if (plan.tableLimit !== null && count >= plan.tableLimit) throw new AppError(403, `Your ${plan.tier} plan allows ${plan.tableLimit} tables. Upgrade to add more.`, "RESTAURANT_TABLE_LIMIT");
+      return tx.restaurantTable.create({ data: { organizationId, label: input.label, qrToken: randomBytes(32).toString("base64url"), createdById: userId, updatedById: userId } });
+    });
+  }
+
+  async orderReport(organizationId: string) {
+    const plan = await getRestaurantPlan(organizationId);
+    if (!plan.reports) throw new AppError(403, "Order reports require Standard or Premium.", "RESTAURANT_PLAN_REQUIRED");
+    const where = { organizationId, status: { in: ["CONFIRMED", "PREPARING", "READY", "SERVED"] as const } };
+    const totals = await prisma.restaurantOrder.groupBy({ by: ["currency"], where: { ...where, status: { in: [...where.status.in] } }, _count: { _all: true }, _sum: { total: true } });
+    const dishes = plan.advancedReports ? await prisma.restaurantOrderItem.groupBy({ by: ["nameSnapshot"], where: { organizationId, order: { status: { in: [...where.status.in] } } }, _sum: { quantity: true } }) : [];
+    return { totals, dishes };
   }
 
   listTables(organizationId: string) {

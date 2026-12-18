@@ -4,6 +4,7 @@ import { success } from "../../shared/responses/api-response.js";
 import { PlatformService } from "./platform.service.js";
 import type { CreatePlatformInvitationInput, OrganizationPlanAssignmentInput, ServicePlanInput, SubscriptionPaymentInput } from "./platform.validation.js";
 import type { OrganizationAccessInput } from "./platform.validation.js";
+import { setRestaurantPlan, type RestaurantPlan } from "../restaurant-ordering/restaurant-plans.js";
 
 const service = new PlatformService();
 function id(value: string | string[] | undefined) {
@@ -13,6 +14,12 @@ function id(value: string | string[] | undefined) {
 
 export const platformOverview: RequestHandler = async (_request, response) => {
   response.json(success(await service.overview()));
+};
+
+export const assignRestaurantPlan: RequestHandler = async (request, response) => {
+  if (!request.auth) throw new AppError(401, "Authentication is required.", "UNAUTHENTICATED");
+  await setRestaurantPlan(id(request.params.organizationId), (request.body as { tier: RestaurantPlan }).tier, request.auth.userId);
+  response.json(success({}, "Restaurant plan updated."));
 };
 
 export const setOrganizationService: RequestHandler = async (request, response) => {

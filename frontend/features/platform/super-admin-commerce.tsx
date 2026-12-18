@@ -56,10 +56,12 @@ type Organization = {
   name: string;
   status: string;
   enabledServiceIds: string[];
+  restaurantPlan?: "BASIC" | "STANDARD" | "PREMIUM" | null;
   plan: Subscription | null;
 };
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Confirmation =
+  | { kind: "restaurantPlan"; title: string; description: string; tier: "BASIC" | "STANDARD" | "PREMIUM" }
   | { kind: "plan"; title: string; description: string }
   | { kind: "payment"; title: string; description: string }
   | {
@@ -238,6 +240,8 @@ export function SuperAdminCommerce({
             body: JSON.stringify({ enabled: confirmation.enabled }),
           },
         );
+      if (confirmation.kind === "restaurantPlan")
+        await request(`/platform/organizations/${selected.id}/restaurant-plan`, { method: "PUT", body: JSON.stringify({ tier: confirmation.tier }) });
       await refresh();
       closeConfirmation();
     } catch (reason) {
@@ -838,6 +842,13 @@ export function SuperAdminCommerce({
                   </div>
                   <span>{selected.enabledServiceIds.length} enabled</span>
                 </header>
+                {services.some(service => service.code === "TABLE_ORDERING" && selected.enabledServiceIds.includes(service.id)) && <article>
+                  <div><strong>Restaurant plan</strong><p>Basic: 10 tables · Standard: 50 + reports · Premium: 200 + dish breakdown.</p></div>
+                  <label>Tier <select value={selected.restaurantPlan ?? ""} disabled={pending || selected.status !== "ACTIVE"} onChange={event => {
+                    const tier = event.target.value as "BASIC" | "STANDARD" | "PREMIUM";
+                    openConfirmation({ kind: "restaurantPlan", tier, title: `Set ${selected.name} to ${tier}?`, description: "Existing tables and orders are retained. New tables are limited by the selected tier. This does not charge the customer." }, event.currentTarget);
+                  }}><option value="" disabled>Not assigned</option><option value="BASIC">Basic</option><option value="STANDARD">Standard</option><option value="PREMIUM">Premium</option></select></label>
+                </article>}
                 {services.map((service) => {
                   const enabled = selected.enabledServiceIds.includes(
                     service.id,

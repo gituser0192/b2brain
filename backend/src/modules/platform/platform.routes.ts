@@ -3,6 +3,8 @@ import { requireActiveContext, requireAuth, requirePlatformAdmin } from "../../m
 import { validateBody } from "../../middleware/validate.js";
 import { assignOrganizationPlan, createServicePlan, inviteOrganization, platformOverview, recordSubscriptionPayment, removeOrganization, revokeOrganizationInvitation, setOrganizationAccess, setOrganizationService, updateServicePlan } from "./platform.controller.js";
 import { createPlatformInvitationSchema, organizationAccessSchema, organizationPlanAssignmentSchema, organizationServiceAssignmentSchema, servicePlanSchema, subscriptionPaymentSchema } from "./platform.validation.js";
+import { restaurantPlanSchema } from "./platform.validation.js";
+import { assignRestaurantPlan } from "./platform.controller.js";
 
 export const platformRouter = Router();
 platformRouter.use(requireAuth, requireActiveContext, requirePlatformAdmin);
@@ -15,4 +17,5 @@ platformRouter.patch("/organizations/:organizationId/access", validateBody(organ
 platformRouter.delete("/organizations/:organizationId", removeOrganization);
 platformRouter.put("/organizations/:organizationId/services/:serviceId", validateBody(organizationServiceAssignmentSchema), setOrganizationService);
 platformRouter.put("/organizations/:organizationId/plan", validateBody(organizationPlanAssignmentSchema), assignOrganizationPlan);
+platformRouter.put("/organizations/:organizationId/restaurant-plan", validateBody(restaurantPlanSchema), assignRestaurantPlan);
 platformRouter.post("/organizations/:organizationId/subscription-payments", validateBody(subscriptionPaymentSchema), recordSubscriptionPayment);

@@ -16,6 +16,7 @@ interface PlatformOrganization {
   createdAt: string;
   activeMemberCount: number;
   enabledServiceIds: string[];
+  restaurantPlan?: "BASIC" | "STANDARD" | "PREMIUM" | null;
   owner: { id: string; firstName: string; lastName: string | null; email: string; status: string; isPlatformAdmin: boolean } | null;
   plan: { id: string; planId: string; status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "EXPIRED" | "CANCELED"; billingCycle: "MONTHLY" | "YEARLY"; amount: string; currency: string; nextBillingAt: string | null; startsAt: string; trialEndsAt: string | null; expiresAt: string | null; plan: { id: string; code: string; name: string; monthlyPrice: string; yearlyPrice: string; currency: string }; overrides: { serviceId: string; type: "ADD" | "REMOVE" }[]; payments: { id: string; amount: string; currency: string; status: string; paidAt: string; periodStartsAt: string; periodEndsAt: string; reference: string | null }[] } | null;
 }

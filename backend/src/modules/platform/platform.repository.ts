@@ -17,6 +17,7 @@ export class PlatformRepository {
         },
         organizationPlan: { include: { plan: { select: { id: true, code: true, name: true, monthlyPrice: true, yearlyPrice: true, currency: true } }, payments: { orderBy: { paidAt: "desc" }, take: 10 } } },
         serviceOverrides: { select: { serviceId: true, type: true } },
+        entitlements: { where: { key: "RESTAURANT_PLAN", enabled: true, deletedAt: null, service: { code: "TABLE_ORDERING" } }, select: { limits: true } },
       },
       orderBy: { createdAt: "desc" },
     });

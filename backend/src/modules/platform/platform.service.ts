@@ -6,6 +6,7 @@ import type { OrganizationAccessInput } from "./platform.validation.js";
 import { EmailService } from "../../shared/email/email.service.js";
 import { env } from "../../config/env.js";
 import { serviceMaturityFor } from "../services/service-maturity.js";
+import { resolveRestaurantPlan } from "../restaurant-ordering/restaurant-plans.js";
 
 export class PlatformService {
   constructor(private readonly repository = new PlatformRepository(), private readonly email = new EmailService()) {}
@@ -21,6 +22,7 @@ export class PlatformService {
         status: organization.status,
         createdAt: organization.createdAt,
         activeMemberCount: organization._count.memberships,
+        restaurantPlan: resolveRestaurantPlan(organization.entitlements[0]?.limits),
         enabledServiceIds: organization.organizationPlan && ["PAST_DUE", "EXPIRED", "CANCELED"].includes(organization.organizationPlan.status) ? [] : organization.organizationServices.map((item) => item.serviceId),
         owner: organization.memberships[0]?.user ?? null,
         plan: organization.organizationPlan ? { ...organization.organizationPlan, overrides: organization.serviceOverrides } : null,
