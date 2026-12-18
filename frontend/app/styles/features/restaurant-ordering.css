@@ -8,18 +8,6 @@
 .restaurant-ordering-panel h3, .restaurant-menu-dialog h3, .restaurant-qr-dialog h3 { margin: .2rem 0 0; }
 .restaurant-ordering-panel button, .restaurant-menu-dialog button, .restaurant-qr-dialog button { border: 1px solid #c8d8eb; background: #fff; border-radius: 9px; padding: .58rem .85rem; cursor: pointer; font-weight: 650; }
 .restaurant-ordering-panel button:hover, .restaurant-menu-dialog button:hover, .restaurant-qr-dialog button:hover { border-color: #1684df; color: #075ca8; }
-.restaurant-revenue-panel { display: grid; gap: 1rem; }
-.restaurant-revenue-panel > header { margin-bottom: 0; }
-.restaurant-revenue-currency { display: grid; gap: 1rem; border-top: 1px solid #d5e0ef; padding-top: 1rem; }
-.restaurant-revenue-currency h4 { margin: 0; }
-.restaurant-revenue-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .65rem; }
-.restaurant-revenue-metrics > div { display: grid; gap: .3rem; border: 1px solid #d5e0ef; border-radius: 12px; background: #f3f8ff; padding: .8rem; }
-.restaurant-revenue-metrics small, .restaurant-revenue-chart small { color: #50647d; }
-.restaurant-revenue-chart { min-width: 0; }
-.restaurant-revenue-bars { display: flex; align-items: stretch; gap: .25rem; height: 135px; margin-top: .6rem; overflow: hidden; }
-.restaurant-revenue-bars > div { position: relative; display: flex; align-items: flex-end; justify-content: center; flex: 1; min-width: 0; padding-bottom: 1.3rem; }
-.restaurant-revenue-bars > div > span { width: 75%; min-height: 1px; border-radius: 4px 4px 0 0; background: #087fe0; }
-.restaurant-revenue-bars small { position: absolute; bottom: 0; font-size: .65rem; white-space: nowrap; }
 .restaurant-table-form { display: grid; gap: .45rem; margin-bottom: 1rem; }
 .restaurant-table-form label, .restaurant-menu-dialog label { display: grid; gap: .35rem; font-weight: 650; }
 .restaurant-table-form input, .restaurant-menu-dialog input:not([type=checkbox]), .restaurant-menu-dialog textarea { width: 100%; border: 1px solid #c8d8eb; border-radius: 9px; padding: .7rem .8rem; font: inherit; }

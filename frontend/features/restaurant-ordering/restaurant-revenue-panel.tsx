@@ -3,6 +3,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import type { RestaurantRevenueSummary } from "@/features/dashboard/dashboard-types";
 import { ApiError } from "@/services/api-client";
 import { queryKeys } from "@/services/query-keys";
+import "@/app/styles/features/restaurant-revenue.css";
 
 interface RevenueSeries {
   currency: string;
@@ -15,19 +16,6 @@ interface RevenueResponse { success: true; data: { timezone: string; summary: Re
 
 const restaurantRevenueKey = (organizationId: string, membershipId: string) => [...queryKeys.organization(organizationId), "restaurant-revenue", membershipId] as const;
 const money = (amount: number, currency: string) => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
-
-export function RestaurantRevenueSummaryCard({ rows, onOpen }: { rows: RestaurantRevenueSummary[]; onOpen: () => void }) {
-  const { session, authorizedRequest } = useAuth();
-  const query = useQuery({ queryKey: [...restaurantRevenueKey(session?.organization.id ?? "signed-out", session?.membership.id ?? "signed-out"), "summary"],
-    queryFn: async () => (await authorizedRequest<{ data: RestaurantRevenueSummary[] }>("/restaurant-ordering/revenue/summary")).data,
-    initialData: rows, enabled: Boolean(session), refetchInterval: 15_000 });
-  const current = query.data;
-  return <section className="dashboard-card dashboard-work-summary"><header><div><p>Restaurant Premium</p><h3>Restaurant revenue</h3></div><button type="button" onClick={onOpen}>Open report →</button></header>
-    {current.length ? current.map(row => <dl key={row.currency}><div><dt>Today’s collected revenue</dt><dd>{money(row.revenueToday, row.currency)}</dd></div><div><dt>Orders today</dt><dd>{row.ordersToday}</dd></div><div><dt>Unpaid balance · all orders</dt><dd>{money(row.outstanding, row.currency)}</dd></div></dl>) : <p>No restaurant orders yet.</p>}
-    {query.error && <small role="status">Unable to refresh restaurant revenue.</small>}
-    <small>Restaurant payments only; shown separately from Finance.</small>
-  </section>;
-}
 
 function RevenueChart({ title, rows, currency }: { title: string; rows: { label: string; revenue: number; orders: number }[]; currency: string }) {
   const max = Math.max(1, ...rows.map(row => row.revenue));
@@ -43,7 +31,7 @@ export function RestaurantRevenuePanel() {
   const query = useQuery({ queryKey: restaurantRevenueKey(session?.organization.id ?? "signed-out", session?.membership.id ?? "signed-out"),
     queryFn: async () => (await authorizedRequest<RevenueResponse>("/restaurant-ordering/revenue")).data,
     enabled: Boolean(session), refetchInterval: 60_000 });
-  return <section className="restaurant-ordering-panel restaurant-revenue-panel"><header><div><p>Premium analytics</p><h3>Restaurant revenue</h3><small>Paid orders only · refreshes every minute</small></div><button type="button" onClick={() => void query.refetch()}>Refresh report</button></header>
+  return <section className="restaurant-revenue-panel"><header><div><p>Restaurant Premium</p><h3>Restaurant revenue</h3><small>Paid orders only · refreshes every minute</small></div><button type="button" onClick={() => void query.refetch()}>Refresh report</button></header>
     {query.isLoading && <p>Loading revenue…</p>}{query.error && <p role="alert">{query.error instanceof ApiError ? query.error.message : "Unable to load restaurant revenue."}</p>}
     {query.data && <><p>Reporting timezone: {query.data.timezone}. Unpaid balances are not revenue.</p>
       {!query.data.series.length && <p>No paid or outstanding orders yet.</p>}

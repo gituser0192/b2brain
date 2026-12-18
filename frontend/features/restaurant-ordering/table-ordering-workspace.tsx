@@ -50,6 +50,7 @@ export function TableOrderingWorkspace() {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [plan, setPlan] = useState<RestaurantPlan | null>(null);
   const [report, setReport] = useState<OrderReport | null>(null);
+  const [revenueOpen, setRevenueOpen] = useState(false);
   const [form, setForm] = useState<MenuForm>(blankMenu);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
@@ -226,7 +227,10 @@ export function TableOrderingWorkspace() {
     {plan && <section className="restaurant-ordering-panel"><header><div><p>Restaurant plan</p><h3>{plan.tier ? `${plan.tier} · ${tables.length}/${plan.tableLimit} tables` : `Not assigned · ${tables.length} tables`}</h3></div>{plan.reports && <button type="button" onClick={() => void loadReport()}>View order report</button>}</header>
       {report && <div role="status"><h4>All-time order totals (not payments collected)</h4>{report.totals.map(row => <p key={row.currency}>{row._count._all} orders · {row.currency} {Number(row._sum.total ?? 0).toLocaleString("en-IN")}</p>)}{!report.totals.length && <p>No orders yet.</p>}{plan.advancedReports && report.dishes.map(row => <p key={row.nameSnapshot}>{row.nameSnapshot} · {row._sum.quantity ?? 0} ordered</p>)}</div>}
     </section>}
-    {plan?.tier === "PREMIUM" && isOwner && <RestaurantRevenuePanel />}
+    {plan?.tier === "PREMIUM" && isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setRevenueOpen(event.currentTarget.open)}>
+      <summary>Summary · Restaurant revenue</summary>
+      {revenueOpen && <RestaurantRevenuePanel />}
+    </details>}
     {error && <div className="dashboard-notice error" role="alert">{error}</div>}{notice && <div className="dashboard-notice success" role="status">{notice}</div>}
     <div className="restaurant-ordering-grid">
       <section className="restaurant-ordering-panel"><header><div><p>Menu management</p><h3>Dishes ({items.length})</h3></div>{canManageMenu && <button type="button" onClick={() => openEditor()}>+ Add dish</button>}</header>

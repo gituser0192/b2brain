@@ -1,0 +1,17 @@
+.restaurant-revenue-panel, .restaurant-revenue-disclosure { min-width: 0; border: 1px solid #d5e0ef; border-radius: 18px; background: white; padding: 1.2rem; }
+.restaurant-revenue-panel, .restaurant-revenue-currency { display: grid; gap: 1rem; }
+.restaurant-revenue-panel > header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.restaurant-revenue-panel header p { margin: 0; color: #0875d1; font-size: .76rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; }
+.restaurant-revenue-panel h3, .restaurant-revenue-currency h4 { margin: .2rem 0 0; }
+.restaurant-revenue-panel button { border: 1px solid #c8d8eb; background: white; border-radius: 9px; padding: .58rem .85rem; cursor: pointer; font-weight: 650; }
+.restaurant-revenue-disclosure > summary { cursor: pointer; font-weight: 750; color: #075ca8; }
+.restaurant-revenue-disclosure[open] > summary { margin-bottom: 1rem; }
+.restaurant-revenue-currency { border-top: 1px solid #d5e0ef; padding-top: 1rem; }
+.restaurant-revenue-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: .65rem; }
+.restaurant-revenue-metrics > div { display: grid; gap: .3rem; border: 1px solid #d5e0ef; border-radius: 12px; background: #f3f8ff; padding: .8rem; }
+.restaurant-revenue-metrics small, .restaurant-revenue-chart small { color: #50647d; }
+.restaurant-revenue-chart { min-width: 0; }
+.restaurant-revenue-bars { display: flex; align-items: stretch; gap: .25rem; height: 135px; margin-top: .6rem; overflow: hidden; }
+.restaurant-revenue-bars > div { position: relative; display: flex; align-items: flex-end; justify-content: center; flex: 1; min-width: 0; padding-bottom: 1.3rem; }
+.restaurant-revenue-bars > div > span { width: 75%; min-height: 1px; border-radius: 4px 4px 0 0; background: #087fe0; }
+.restaurant-revenue-bars small { position: absolute; bottom: 0; font-size: .65rem; white-space: nowrap; }
