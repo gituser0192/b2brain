@@ -38,3 +38,5 @@ export const restaurantOrderNumberSchema = z.string().regex(/^TBL-\d{8}-[A-F0-9]
 
 export const restaurantKitchenStatusSchema = z.object({ status: z.enum(["PREPARING", "READY", "SERVED", "CANCELLED"]) }).strict();
 export type RestaurantKitchenStatusInput = z.infer<typeof restaurantKitchenStatusSchema>;
+export const restaurantPaymentStatusSchema = z.object({ status: z.enum(["PAID", "UNPAID"]) }).strict();
+export type RestaurantPaymentStatusInput = z.infer<typeof restaurantPaymentStatusSchema>;

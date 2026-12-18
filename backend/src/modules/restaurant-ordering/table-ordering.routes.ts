@@ -3,9 +3,9 @@ import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { AppError } from "../../shared/errors/app-error.js";
 import { success } from "../../shared/responses/api-response.js";
-import { requireActiveContext, requireAuth, requireEnabledService, requirePermission } from "../../middleware/auth.js";
+import { requireActiveContext, requireAuth, requireEnabledService, requireOrganizationOwner, requirePermission } from "../../middleware/auth.js";
 import { validateBody } from "../../middleware/validate.js";
-import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantMenuItemSchema, restaurantOrderNumberSchema, restaurantOrderSchema, restaurantQrTokenSchema, restaurantTableSchema, restaurantTableSessionTokenSchema, restaurantTableUpdateSchema, type RestaurantKitchenStatusInput, type RestaurantMenuItemInput, type RestaurantOrderInput, type RestaurantTableInput, type RestaurantTableUpdateInput } from "./table-ordering.validation.js";
+import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantMenuItemSchema, restaurantOrderNumberSchema, restaurantOrderSchema, restaurantPaymentStatusSchema, restaurantQrTokenSchema, restaurantTableSchema, restaurantTableSessionTokenSchema, restaurantTableUpdateSchema, type RestaurantKitchenStatusInput, type RestaurantMenuItemInput, type RestaurantOrderInput, type RestaurantPaymentStatusInput, type RestaurantTableInput, type RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 import { restaurantImageStorage } from "./restaurant-image-storage.js";
 import { TableOrderingService } from "./table-ordering.service.js";
 import { getRestaurantPlan } from "./restaurant-plans.js";
@@ -30,6 +30,9 @@ function qrToken(request: Parameters<RequestHandler>[0]) {
   const value = String(request.params.qrToken ?? "");
   if (!restaurantQrTokenSchema.safeParse(value).success) throw new AppError(404, "This table QR code is unavailable.", "RESTAURANT_TABLE_UNAVAILABLE");
   return value;
+}
+function kitchenOrderForRole<T extends { paidAt: Date | null }>(order: T, isOwner: boolean) {
+  return { ...order, paidAt: isOwner ? order.paidAt : undefined };
 }
 
 export const tableOrderingRouter = Router();
@@ -66,10 +69,19 @@ tableOrderingRouter.put("/tables/:id", requirePermission("ORDER_MANAGE"), valida
   const context = auth(request);
   response.json(success(await service.updateTable(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantTableUpdateInput), "Table updated."));
 });
-tableOrderingRouter.get("/orders", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.listKitchenOrders(auth(request).organizationId))));
+tableOrderingRouter.get("/orders", requirePermission("ORDER_VIEW"), async (request, response) => {
+  const context = auth(request);
+  const orders = await service.listKitchenOrders(context.organizationId);
+  response.json(success(orders.map(order => kitchenOrderForRole(order, context.roleCode === "ORGANIZATION_OWNER"))));
+});
+tableOrderingRouter.patch("/orders/:id/payment-status", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantPaymentStatusSchema), async (request, response) => {
+  const context = auth(request);
+  response.json(success(await service.updatePaymentStatus(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantPaymentStatusInput), "Payment status updated."));
+});
 tableOrderingRouter.patch("/orders/:id/status", requirePermission("ORDER_MANAGE"), validateBody(restaurantKitchenStatusSchema), async (request, response) => {
   const context = auth(request);
-  response.json(success(await service.updateKitchenStatus(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantKitchenStatusInput), "Kitchen order status updated."));
+  const order = await service.updateKitchenStatus(context.organizationId, context.userId, String(request.params.id), request.body as RestaurantKitchenStatusInput);
+  response.json(success(kitchenOrderForRole(order, context.roleCode === "ORGANIZATION_OWNER"), "Kitchen order status updated."));
 });
 
 export const publicTableOrderingRouter = Router();

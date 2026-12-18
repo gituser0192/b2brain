@@ -4,7 +4,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import { restaurantImageStorage as imageStorage } from "./restaurant-image-storage.js";
 import { getRestaurantPlan } from "./restaurant-plans.js";
-import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
+import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantPaymentStatusInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -198,6 +198,21 @@ export class TableOrderingService {
     });
   }
 
+  async updatePaymentStatus(organizationId: string, userId: string, id: string, input: RestaurantPaymentStatusInput) {
+    return prisma.$transaction(async transaction => {
+      const current = await transaction.restaurantOrder.findFirst({ where: { id, organizationId }, select: { status: true, paidAt: true, orderNumber: true } });
+      if (!current) throw new AppError(404, "Restaurant order was not found.", "RESTAURANT_ORDER_NOT_FOUND");
+      if (current.status === "CANCELLED" || current.status === "AWAITING_PAYMENT") throw new AppError(409, "Payment status cannot be changed for this order.", "RESTAURANT_ORDER_PAYMENT_STATUS_INVALID");
+      const paid = input.status === "PAID";
+      if (Boolean(current.paidAt) === paid) return { id, paidAt: current.paidAt };
+      const paidAt = paid ? new Date() : null;
+      const update = await transaction.restaurantOrder.updateMany({ where: { id, organizationId, status: current.status, paidAt: current.paidAt }, data: { paidAt } });
+      if (update.count !== 1) throw new AppError(409, "The order changed. Refresh and try again.", "RESTAURANT_ORDER_CONFLICT");
+      await transaction.auditEvent.create({ data: { organizationId, actorType: "USER", actorUserId: userId, serviceCode: "TABLE_ORDERING", actionCode: "TABLE_ORDER_PAYMENT_STATUS_UPDATED", sourceType: "RESTAURANT_ORDER", sourceId: id, summary: `Table order ${current.orderNumber} marked ${input.status}.`, metadata: { from: current.paidAt ? "PAID" : "UNPAID", to: input.status, previousPaidAt: current.paidAt?.toISOString() ?? null } } });
+      return { id, paidAt };
+    });
+  }
+
   async updateKitchenStatus(organizationId: string, userId: string, id: string, input: RestaurantKitchenStatusInput) {
     const current = await prisma.restaurantOrder.findFirst({ where: { id, organizationId }, select: { status: true, orderNumber: true } });
     if (!current) throw new AppError(404, "Restaurant order was not found.", "RESTAURANT_ORDER_NOT_FOUND");
@@ -205,7 +220,7 @@ export class TableOrderingService {
     const allowed = (current.status === "CONFIRMED" && (next === "PREPARING" || next === "CANCELLED")) || (current.status === "PREPARING" && next === "READY") || (current.status === "READY" && next === "SERVED");
     if (!allowed) throw new AppError(409, current.status === "AWAITING_PAYMENT" ? "Payment must be verified before the kitchen can prepare this order." : "This kitchen status change is not allowed.", current.status === "AWAITING_PAYMENT" ? "RESTAURANT_ORDER_PAYMENT_REQUIRED" : "RESTAURANT_ORDER_INVALID_TRANSITION");
     await prisma.$transaction(async transaction => {
-      const update = await transaction.restaurantOrder.updateMany({ where: { id, organizationId, status: current.status }, data: { status: next } });
+      const update = await transaction.restaurantOrder.updateMany({ where: { id, organizationId, status: current.status, ...(next === "CANCELLED" ? { paidAt: null } : {}) }, data: { status: next } });
       if (update.count !== 1) throw new AppError(409, "The order changed while you were updating it. Refresh and try again.", "RESTAURANT_ORDER_CONFLICT");
       await transaction.auditEvent.create({ data: { organizationId, actorType: "USER", actorUserId: userId, serviceCode: "TABLE_ORDERING", actionCode: `KITCHEN_ORDER_${next}`, sourceType: "RESTAURANT_ORDER", sourceId: id, summary: `Table order ${current.orderNumber} moved to ${next}.`, metadata: { from: current.status, to: next } } });
     });

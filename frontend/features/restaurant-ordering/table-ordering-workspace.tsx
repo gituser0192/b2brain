@@ -63,6 +63,7 @@ export function TableOrderingWorkspace() {
   const orderRevision = useRef(0);
   const canManageMenu = session?.membership.permissions.includes("CATALOGUE_MANAGE") ?? false;
   const canManageTables = session?.membership.permissions.includes("ORDER_MANAGE") ?? false;
+  const isOwner = session?.membership.role.code === "ORGANIZATION_OWNER";
 
   const load = useCallback(async () => {
     const revision = orderRevision.current;
@@ -195,6 +196,19 @@ export function TableOrderingWorkspace() {
     if (window.confirm(`Cancel order ${order.orderNumber}? This cannot be undone.`)) void advanceKitchenOrder(order, "CANCELLED");
   }
 
+  async function updatePayment(order: KitchenOrder, status: "PAID" | "UNPAID") {
+    if (!window.confirm(`Mark ${order.orderNumber} as ${status.toLowerCase()}? This only updates the payment record; it does not collect or refund money.`)) return;
+    setBusy(true); setError("");
+    try {
+      const updated = await authorizedRequest<ApiResponse<{ id: string; paidAt: string | null }>>(`/restaurant-ordering/orders/${order.id}/payment-status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      orderRevision.current += 1;
+      setOrders(current => current.map(entry => entry.id === order.id ? { ...entry, paidAt: updated.data.paidAt } : entry));
+      setNotice(`${order.orderNumber} marked ${status.toLowerCase()}.`);
+      await refreshOrders();
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to update payment status."); }
+    finally { setBusy(false); }
+  }
+
   async function copyQrLink(table: Table) {
     const link = `${window.location.origin}/order/${encodeURIComponent(table.qrToken)}`;
     try { await navigator.clipboard.writeText(link); setNotice("Customer menu link copied."); }
@@ -228,7 +242,7 @@ export function TableOrderingWorkspace() {
         const next = order.status === "CONFIRMED" ? "PREPARING" : order.status === "PREPARING" ? "READY" : order.status === "READY" ? "SERVED" : null;
         return <article key={order.id}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>
           <ul>{order.items.map((item,index) => <li key={`${order.id}-${index}`}><span>{item.quantity} × {item.nameSnapshot}</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(item.lineTotal))}</strong></li>)}</ul>
-          <footer><strong>Total {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(order.total))}</strong>{!order.paidAt && order.status !== "CANCELLED" && <small>Unpaid · settle at restaurant</small>}{next ? <button type="button" onClick={() => void advanceKitchenOrder(order, next)}>{next === "PREPARING" ? "Start preparing" : next === "READY" ? "Mark ready" : "Mark served"}</button> : order.status === "AWAITING_PAYMENT" ? <small>Awaiting customer payment.</small> : null}{order.status === "CONFIRMED" && <button className="restaurant-order-cancel-button" type="button" onClick={() => cancelKitchenOrder(order)}>Cancel order</button>}</footer>
+          <footer><strong>Total {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(order.total))}</strong>{isOwner && order.status !== "CANCELLED" && order.status !== "AWAITING_PAYMENT" && <label>Payment <select aria-label={`Payment status for ${order.orderNumber}`} disabled={busy} value={order.paidAt ? "PAID" : "UNPAID"} onChange={event => void updatePayment(order, event.target.value as "PAID" | "UNPAID")}><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option></select></label>}{next ? <button type="button" onClick={() => void advanceKitchenOrder(order, next)}>{next === "PREPARING" ? "Start preparing" : next === "READY" ? "Mark ready" : "Mark served"}</button> : order.status === "AWAITING_PAYMENT" ? <small>Awaiting customer payment.</small> : null}{order.status === "CONFIRMED" && !order.paidAt && <button className="restaurant-order-cancel-button" type="button" onClick={() => cancelKitchenOrder(order)}>Cancel order</button>}</footer>
         </article>;
       })}</div> : <div className="restaurant-empty"><strong>No table orders yet</strong><p>Customer orders will appear here. Payment-pending orders cannot be started by the kitchen.</p></div>}
     </section>
