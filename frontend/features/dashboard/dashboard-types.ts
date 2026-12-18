@@ -8,7 +8,8 @@ export interface DashboardMetrics {
 }
 export interface DashboardAlert { type: string; count: number; label: string; view: string }
 export interface DashboardRecent { customers: { id: string; displayName: string; status: string; createdAt: string }[]; projects: { id: string; name: string; code: string; status: string; updatedAt: string }[]; activities: { id: string; type: string; summary: string; occurredAt: string; customer: { displayName: string } }[] }
-export interface DashboardData { periodDays: number | null; enabledServices: string[]; currency: string; timezone: string; metrics: DashboardMetrics; alerts: DashboardAlert[]; monthlyCash: { month: string; revenue: number; expenses: number; profit: number }[]; recent: DashboardRecent }
+export interface RestaurantRevenueSummary { currency: string; ordersToday: number; paidToday: number; revenueToday: number; unpaidOrders: number; outstanding: number }
+export interface DashboardData { periodDays: number | null; enabledServices: string[]; currency: string; timezone: string; metrics: DashboardMetrics; alerts: DashboardAlert[]; monthlyCash: { month: string; revenue: number; expenses: number; profit: number }[]; restaurantRevenue: RestaurantRevenueSummary[] | null; recent: DashboardRecent }
 export interface DashboardPayload { success: true; data: DashboardData }
 export interface BusinessHealthData {
   period: { days: number; currentStart: string; currentEnd: string };

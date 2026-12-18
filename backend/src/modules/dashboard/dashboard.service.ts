@@ -1,5 +1,7 @@
 import { prisma } from "../../database/prisma.js";
 import { dashboardMonths, monthKey } from "./dashboard-period.js";
+import { getRestaurantPlan } from "../restaurant-ordering/restaurant-plans.js";
+import { restaurantRevenueSummary } from "../restaurant-ordering/restaurant-revenue.js";
 
 export class DashboardService {
   async summary(organizationId: string, membershipId: string, roleCode: string, permissions: string[], days: number | null) {
@@ -35,6 +37,8 @@ export class DashboardService {
       can("LEADS", "INQUIRY_VIEW") ? prisma.inquiry.findMany({ where: { organizationId, deletedAt: null, status: { notIn: ["CONVERTED", "DISQUALIFIED", "SPAM"] } }, select: { nextFollowUpAt: true, followUpCompletedAt: true } }) : [],
     ]);
     const timezone = organization?.timezone ?? "Asia/Kolkata";
+    const restaurantRevenue = roleCode === "ORGANIZATION_OWNER" && can("TABLE_ORDERING", "ORDER_VIEW") && (await getRestaurantPlan(organizationId)).tier === "PREMIUM"
+      ? await restaurantRevenueSummary(organizationId, timezone) : null;
     const monthPeriod = dashboardMonths(new Date(), timezone);
     const [pendingTasks, monthPayments, monthExpenses, historyPayments, historyExpenses, recentCustomers, recentProjects, recentActivities] = await Promise.all([
       can("PROJECTS", "TASK_VIEW") ? prisma.projectTask.count({ where: { organizationId, deletedAt: null, status: { notIn: ["COMPLETED", "CANCELED"] } } }) : 0,
@@ -77,7 +81,7 @@ export class DashboardService {
       quotations.filter((item) => item.status === "EXPIRED" || item.validUntil <= new Date(Date.now() + 3 * 86_400_000)).length ? { type: "QUOTATION", count: quotations.filter((item) => item.status === "EXPIRED" || item.validUntil <= new Date(Date.now() + 3 * 86_400_000)).length, label: "Quotations expiring or expired", view: "sales" } : null,
       unmatchedPayments ? { type: "PAYMENT_RECONCILIATION", count: unmatchedPayments, label: "Incoming payments awaiting reconciliation", view: "finance" } : null,
     ].filter(Boolean);
-    return { periodDays: days, enabledServices: [...enabled], currency: organization?.currency ?? "INR", timezone, monthlyCash, recent: { customers: recentCustomers, projects: recentProjects, activities: recentActivities }, metrics: {
+    return { periodDays: days, enabledServices: [...enabled], currency: organization?.currency ?? "INR", timezone, monthlyCash, restaurantRevenue, recent: { customers: recentCustomers, projects: recentProjects, activities: recentActivities }, metrics: {
       customers: customers.length, leads: customers.filter((item) => item.status === "LEAD").length, activeCustomers: customers.filter((item) => item.status === "ACTIVE").length, overdueFollowUps: followUps,
       openDeals: openDeals.length, pipelineValue: openDeals.reduce((sum, item) => sum + Number(item.amount), 0), weightedForecast: openDeals.reduce((sum, item) => sum + Number(item.amount) * item.probability / 100, 0), wonRevenue: wonDeals.reduce((sum, item) => sum + Number(item.amount), 0),
       openQuotations: quotations.length, quotationValue: quotations.reduce((sum, item) => sum + Number(item.total), 0),

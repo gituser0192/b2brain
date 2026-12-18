@@ -2,9 +2,12 @@
 
 /* eslint-disable @next/next/no-img-element -- Uploaded dish photos are served from the restaurant's configured image storage. */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { ApiError } from "@/services/api-client";
 import { useAuth } from "@/features/auth/auth-context";
+import { queryKeys } from "@/services/query-keys";
+import { RestaurantRevenuePanel } from "./restaurant-revenue-panel";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface MenuItem {
@@ -41,6 +44,7 @@ const blankMenu = (): MenuForm => ({ name: "", description: "", preparationDescr
 
 export function TableOrderingWorkspace() {
   const { session, authorizedRequest } = useAuth();
+  const queryClient = useQueryClient();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
@@ -204,6 +208,7 @@ export function TableOrderingWorkspace() {
       orderRevision.current += 1;
       setOrders(current => current.map(entry => entry.id === order.id ? { ...entry, paidAt: updated.data.paidAt } : entry));
       setNotice(`${order.orderNumber} marked ${status.toLowerCase()}.`);
+      if (session) void queryClient.invalidateQueries({ queryKey: queryKeys.organization(session.organization.id) });
       await refreshOrders();
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Unable to update payment status."); }
     finally { setBusy(false); }
@@ -221,6 +226,7 @@ export function TableOrderingWorkspace() {
     {plan && <section className="restaurant-ordering-panel"><header><div><p>Restaurant plan</p><h3>{plan.tier ? `${plan.tier} · ${tables.length}/${plan.tableLimit} tables` : `Not assigned · ${tables.length} tables`}</h3></div>{plan.reports && <button type="button" onClick={() => void loadReport()}>View order report</button>}</header>
       {report && <div role="status"><h4>All-time order totals (not payments collected)</h4>{report.totals.map(row => <p key={row.currency}>{row._count._all} orders · {row.currency} {Number(row._sum.total ?? 0).toLocaleString("en-IN")}</p>)}{!report.totals.length && <p>No orders yet.</p>}{plan.advancedReports && report.dishes.map(row => <p key={row.nameSnapshot}>{row.nameSnapshot} · {row._sum.quantity ?? 0} ordered</p>)}</div>}
     </section>}
+    {plan?.tier === "PREMIUM" && isOwner && <RestaurantRevenuePanel />}
     {error && <div className="dashboard-notice error" role="alert">{error}</div>}{notice && <div className="dashboard-notice success" role="status">{notice}</div>}
     <div className="restaurant-ordering-grid">
       <section className="restaurant-ordering-panel"><header><div><p>Menu management</p><h3>Dishes ({items.length})</h3></div>{canManageMenu && <button type="button" onClick={() => openEditor()}>+ Add dish</button>}</header>

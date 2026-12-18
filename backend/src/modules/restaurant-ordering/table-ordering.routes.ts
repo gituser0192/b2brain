@@ -9,6 +9,8 @@ import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantM
 import { restaurantImageStorage } from "./restaurant-image-storage.js";
 import { TableOrderingService } from "./table-ordering.service.js";
 import { getRestaurantPlan } from "./restaurant-plans.js";
+import { restaurantRevenueDetails, restaurantRevenueSummary } from "./restaurant-revenue.js";
+import { prisma } from "../../database/prisma.js";
 
 const service = new TableOrderingService();
 const menuImageUpload = multer({
@@ -39,6 +41,19 @@ export const tableOrderingRouter = Router();
 tableOrderingRouter.use(requireAuth, requireActiveContext, requireEnabledService("TABLE_ORDERING"));
 tableOrderingRouter.get("/plan", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await getRestaurantPlan(auth(request).organizationId))));
 tableOrderingRouter.get("/report", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.orderReport(auth(request).organizationId))));
+async function premiumRevenueTimezone(organizationId: string) {
+  if ((await getRestaurantPlan(organizationId)).tier !== "PREMIUM") throw new AppError(403, "Restaurant revenue analytics require Premium.", "RESTAURANT_PLAN_REQUIRED");
+  const organization = await prisma.organization.findFirstOrThrow({ where: { id: organizationId, deletedAt: null }, select: { timezone: true } });
+  return organization.timezone;
+}
+tableOrderingRouter.get("/revenue/summary", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+  const { organizationId } = auth(request);
+  response.json(success(await restaurantRevenueSummary(organizationId, await premiumRevenueTimezone(organizationId))));
+});
+tableOrderingRouter.get("/revenue", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+  const { organizationId } = auth(request);
+  response.json(success(await restaurantRevenueDetails(organizationId, await premiumRevenueTimezone(organizationId))));
+});
 tableOrderingRouter.get("/image-storage", requirePermission("CATALOGUE_MANAGE"), (_request, response) => response.json(success({ configured: restaurantImageStorage.isConfigured })));
 tableOrderingRouter.get("/menu", requirePermission("CATALOGUE_VIEW"), async (request, response) => response.json(success(await service.listMenu(auth(request).organizationId))));
 tableOrderingRouter.post("/menu", requirePermission("CATALOGUE_MANAGE"), validateBody(restaurantMenuItemSchema), async (request, response) => {

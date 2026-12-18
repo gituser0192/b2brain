@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ organizationFindFirst: vi.fn(), planFindUnique: vi.fn(), servicesFindMany: vi.fn(), customersFindMany: vi.fn(), paymentsFindMany: vi.fn(), expensesFindMany: vi.fn() }));
+const mocks = vi.hoisted(() => ({ organizationFindFirst: vi.fn(), planFindUnique: vi.fn(), servicesFindMany: vi.fn(), customersFindMany: vi.fn(), paymentsFindMany: vi.fn(), expensesFindMany: vi.fn(), entitlement: vi.fn(), restaurantGroup: vi.fn() }));
 vi.mock("../src/database/prisma.js", () => {
   const count = vi.fn().mockResolvedValue(0), findMany = vi.fn().mockResolvedValue([]);
   return { prisma: {
     organization: { findFirst: mocks.organizationFindFirst }, organizationPlan: { findUnique: mocks.planFindUnique }, organizationService: { findMany: mocks.servicesFindMany }, membershipServiceAccess: { findMany },
+    entitlement: { findFirst: mocks.entitlement }, restaurantOrder: { groupBy: mocks.restaurantGroup },
     customer: { findMany: mocks.customersFindMany }, customerFollowUp: { count }, deal: { findMany }, quotation: { findMany }, project: { count, findMany }, projectTask: { count }, employee: { count }, invoice: { findMany }, payment: { findMany: mocks.paymentsFindMany }, incomingPaymentTransaction: { count }, expense: { findMany: mocks.expensesFindMany }, order: { findMany }, stockLevel: { findMany }, marketingCampaign: { findMany }, campaignLead: { findMany }, supportTicket: { findMany }, websiteChangeRequest: { findMany }, websiteDeployment: { findMany }, purchaseOrder: { findMany }, calendarEvent: { findMany }, inquiry: { findMany }, customerActivity: { findMany },
   } };
 });
@@ -19,7 +20,20 @@ describe("dashboard tenant isolation", () => {
     mocks.servicesFindMany.mockResolvedValue([{ service: { code: "CRM" } }]);
     mocks.paymentsFindMany.mockResolvedValue([]);
     mocks.expensesFindMany.mockResolvedValue([]);
+    mocks.restaurantGroup.mockResolvedValue([]);
     mocks.customersFindMany.mockImplementation(({ where, take }: { where: { organizationId: string }; take?: number }) => Promise.resolve(where.organizationId === "org-a" ? [{ id: "customer-a", displayName: "A customer", status: "ACTIVE", createdAt: new Date() }] : take ? [] : []));
+  });
+
+  it("only exposes premium restaurant revenue to the owner with order access", async () => {
+    mocks.servicesFindMany.mockResolvedValue([{ service: { code: "TABLE_ORDERING" } }]);
+    mocks.entitlement.mockResolvedValue({ limits: { tier: "STANDARD" } });
+    const service = new DashboardService();
+    expect((await service.summary("org-b", "membership-b", "ORGANIZATION_OWNER", ["ORDER_VIEW"], 30)).restaurantRevenue).toBeNull();
+    expect(mocks.restaurantGroup).not.toHaveBeenCalled();
+    mocks.entitlement.mockResolvedValue({ limits: { tier: "PREMIUM" } });
+    expect((await service.summary("org-b", "membership-b", "ORGANIZATION_OWNER", [], 30)).restaurantRevenue).toBeNull();
+    expect((await service.summary("org-b", "membership-b", "ORGANIZATION_OWNER", ["ORDER_VIEW"], 30)).restaurantRevenue).toEqual([]);
+    expect(mocks.restaurantGroup).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ organizationId: "org-b" }) }));
   });
 
   it("never returns another organization's customer totals or recent records", async () => {

@@ -1,8 +1,8 @@
 export const queryKeys = {
   organization: (organizationId: string) =>
     ["organization", organizationId] as const,
-  dashboard: (organizationId: string, days: string) =>
-    [...queryKeys.organization(organizationId), "dashboard", { days }] as const,
+  dashboard: (organizationId: string, days: string, membershipId: string) =>
+    [...queryKeys.organization(organizationId), "dashboard", membershipId, { days }] as const,
   businessHealth: (organizationId: string, days: string) =>
     [...queryKeys.organization(organizationId), "business-health", { days }] as const,
   crm: (organizationId: string) =>

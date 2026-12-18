@@ -7,13 +7,14 @@ import { ApiError } from "@/services/api-client";
 import { queryKeys } from "@/services/query-keys";
 import { BusinessHealthCard, BusinessTrendCard, DashboardGreeting, DashboardMetricGrid, DashboardPriorityList, RecentActivityCard, ReportingPeriodSelector, WorkSummaryCard } from "./dashboard-sections";
 import type { BusinessHealthPayload, DashboardPayload } from "./dashboard-types";
+import { RestaurantRevenueSummaryCard } from "@/features/restaurant-ordering/restaurant-revenue-panel";
 
 export function BusinessDashboard({ onNavigate }: { onNavigate: (view: string) => void }) {
   const { session, authorizedRequest } = useAuth();
   const [days, setDays] = useState("30");
   const organizationId = session?.organization.id ?? "signed-out";
   const dashboardQuery = useQuery({
-    queryKey: queryKeys.dashboard(organizationId, days),
+    queryKey: queryKeys.dashboard(organizationId, days, session?.membership.id ?? "signed-out"),
     queryFn: async () => (await authorizedRequest<DashboardPayload>(`/dashboard/summary?days=${days}`)).data,
     enabled: Boolean(session),
     staleTime: 30_000,
@@ -50,6 +51,7 @@ export function BusinessDashboard({ onNavigate }: { onNavigate: (view: string) =
           <RecentActivityCard recent={data.recent} crmEnabled={has("CRM")} projectsEnabled={has("PROJECTS")} onNavigate={onNavigate} />
         </div>
         <aside className="dashboard-command-secondary">
+          {session?.membership.role.code === "ORGANIZATION_OWNER" && data.restaurantRevenue != null && <RestaurantRevenueSummaryCard rows={data.restaurantRevenue} onOpen={() => onNavigate("restaurantOrdering")} />}
           <BusinessHealthCard analysisEnabled={has("BUSINESS_ANALYSIS")} permissionGranted={Boolean(session?.membership.permissions.includes("ANALYSIS_VIEW"))} agentEnabled={has("B2BRAIN_AGENT")} health={healthQuery.data} loading={healthQuery.isLoading} error={healthQuery.error} onNavigate={onNavigate} />
           {(has("CRM") || has("LEADS") || has("PROJECTS")) && <WorkSummaryCard title="Today’s work" eyebrow="Operations" items={[...(has("CRM") || has("LEADS") ? [{ label: "Overdue follow-ups", value: String(data.metrics.overdueFollowUps), view: "crm" }] : []), ...(has("LEADS") ? [{ label: "Open inquiries", value: String(data.metrics.openInquiries), view: "inquiries" }] : []), ...(has("PROJECTS") ? [{ label: "Pending tasks", value: String(data.metrics.pendingTasks), view: "projects" }, { label: "Overdue tasks", value: String(data.metrics.overdueTasks), view: "projects" }] : [])]} onNavigate={onNavigate} />}
           {has("FINANCE") && <WorkSummaryCard title="Cash position" eyebrow="Finance" actionLabel="Open Finance" onAction={() => onNavigate("finance")} items={[{ label: "Invoiced", value: money(data.metrics.invoiced) }, { label: "Received", value: money(data.metrics.received) }, { label: "Outstanding", value: money(data.metrics.outstanding) }]} />}
