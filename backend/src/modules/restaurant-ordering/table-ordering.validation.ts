@@ -28,6 +28,8 @@ export type RestaurantTableUpdateInput = z.infer<typeof restaurantTableUpdateSch
 export const restaurantQrTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const restaurantOrderSchema = z.object({
   sessionToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  customerName: z.string().trim().min(2, "Enter your name.").max(100),
+  customerPhone: z.string().trim().max(30).transform(value => value.replace(/[\s().-]/g, "")).refine(value => /^\+?[1-9]\d{7,14}$/.test(value), "Enter a valid mobile number, including country code if applicable."),
   items: z.array(z.object({ menuItemId: z.string().uuid(), quantity: z.number().int().min(1).max(20) }).strict()).min(1).max(50)
     .refine(items => new Set(items.map(item => item.menuItemId)).size === items.length, "Each dish may appear only once; adjust its quantity instead."),
 }).strict();

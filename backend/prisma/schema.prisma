@@ -1338,6 +1338,8 @@ model RestaurantOrder {
   tableId        String                 @db.Uuid
   sessionId      String                 @unique @db.Uuid
   orderNumber    String
+  customerName   String?
+  customerPhone  String?
   status         RestaurantOrderStatus  @default(AWAITING_PAYMENT)
   currency       String
   subtotal       Decimal                @db.Decimal(18, 2)

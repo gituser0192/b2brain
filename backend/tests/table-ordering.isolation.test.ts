@@ -37,6 +37,8 @@ describe("restaurant table order isolation", () => {
 
     await expect(new TableOrderingService().createOrder(qrToken, {
       sessionToken,
+      customerName: "Test Customer",
+      customerPhone: "+919876543210",
       items: [{ menuItemId: "00000000-0000-4000-8000-000000000001", quantity: 1 }],
     })).rejects.toMatchObject({ code: "RESTAURANT_TABLE_SESSION_INVALID" });
 

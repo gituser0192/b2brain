@@ -163,7 +163,7 @@ export class TableOrderingService {
         const closed = await transaction.restaurantTableSession.updateMany({ where: { id: session.id, closedAt: null, expiresAt: { gt: new Date() } }, data: { closedAt: new Date() } });
         if (closed.count !== 1) throw new AppError(409, "This table scan has already been used. Scan again to start a new order.", "RESTAURANT_TABLE_SESSION_USED");
         const order = await transaction.restaurantOrder.create({
-          data: { organizationId: session.organizationId, tableId: session.tableId, sessionId: session.id, orderNumber, status: "CONFIRMED", currency, subtotal: total, total, items: { create: items } },
+          data: { organizationId: session.organizationId, tableId: session.tableId, sessionId: session.id, orderNumber, customerName: input.customerName, customerPhone: input.customerPhone, status: "CONFIRMED", currency, subtotal: total, total, items: { create: items } },
           select: { id: true, orderNumber: true, status: true, currency: true, total: true, paidAt: true, table: { select: { label: true } }, items: { select: { nameSnapshot: true, quantity: true, unitPrice: true, lineTotal: true } } },
         });
         await transaction.auditEvent.create({ data: { organizationId: session.organizationId, actorType: "SYSTEM", serviceCode: "TABLE_ORDERING", actionCode: "TABLE_ORDER_RECEIVED_UNPAID", sourceType: "RESTAURANT_ORDER", sourceId: order.id, summary: `Table order ${orderNumber} was received; payment is due at the restaurant.`, metadata: { tableId: session.tableId, itemCount: items.length, currency, total: total.toString(), paymentCollected: false } } });

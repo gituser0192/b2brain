@@ -42,7 +42,11 @@ describe("restaurant table ordering validation", () => {
   });
 
   it("accepts a fresh-session order with bounded integer quantities", () => {
-    expect(restaurantOrderSchema.safeParse({ sessionToken: "S".repeat(43), items: [{ menuItemId: "00000000-0000-4000-8000-000000000001", quantity: 2 }] }).success).toBe(true);
+    const order = { sessionToken: "S".repeat(43), customerName: "Test Customer", customerPhone: "+91 98765 43210", items: [{ menuItemId: "00000000-0000-4000-8000-000000000001", quantity: 2 }] };
+    expect(restaurantOrderSchema.parse(order).customerPhone).toBe("+919876543210");
+    expect(restaurantOrderSchema.safeParse({ ...order, customerName: " " }).success).toBe(false);
+    expect(restaurantOrderSchema.safeParse({ ...order, customerPhone: "123" }).success).toBe(false);
+    expect(restaurantOrderSchema.safeParse({ ...order, customerPhone: undefined }).success).toBe(false);
     expect(restaurantOrderSchema.safeParse({ sessionToken: "S".repeat(43), items: [{ menuItemId: "00000000-0000-4000-8000-000000000001", quantity: 21 }] }).success).toBe(false);
     expect(restaurantOrderSchema.safeParse({ sessionToken: "S".repeat(43), items: [{ menuItemId: "00000000-0000-4000-8000-000000000001", quantity: 1 }], status: "PAID", paidAt: new Date().toISOString() }).success).toBe(false);
   });
