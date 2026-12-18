@@ -236,7 +236,7 @@ export function TableOrderingWorkspace() {
       <summary>Summary · Restaurant revenue</summary>
       {revenueOpen && <RestaurantRevenuePanel />}
     </details>}
-    {isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setHistoryOpen(event.currentTarget.open)}>
+    {plan?.tier === "PREMIUM" && isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setHistoryOpen(event.currentTarget.open)}>
       <summary>Customer history · Owner only</summary>{historyOpen && <RestaurantCustomerHistory />}
     </details>}
     {isOwner && <RestaurantLocationPanel />}

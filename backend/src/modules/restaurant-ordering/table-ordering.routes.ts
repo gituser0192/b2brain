@@ -70,12 +70,19 @@ tableOrderingRouter.put("/offers/:id", requireOrganizationOwner, requirePermissi
 tableOrderingRouter.get("/report", requirePermission("ORDER_VIEW"), async (request, response) => response.json(success(await service.orderReport(auth(request).organizationId))));
 
 const historyQuery = z.object({ search: z.string().trim().max(100).default(""), page: z.coerce.number().int().min(1).max(10000).default(1) }).strict();
-tableOrderingRouter.post("/customers/search", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+const requirePremiumCustomerHistory: RequestHandler = async (request, _response, next) => {
+  if ((await getRestaurantPlan(auth(request).organizationId)).tier !== "PREMIUM") {
+    throw new AppError(403, "Customer history requires the Premium restaurant plan.", "RESTAURANT_PLAN_REQUIRED");
+  }
+  next();
+};
+
+tableOrderingRouter.post("/customers/search", requireOrganizationOwner, requirePermission("ORDER_VIEW"), requirePremiumCustomerHistory, async (request, response) => {
   const query = historyQuery.safeParse(request.body);
   if (!query.success) throw new AppError(400, "Invalid customer history search.", "INVALID_CUSTOMER_HISTORY_QUERY");
   response.json(success(await restaurantCustomerHistory(auth(request).organizationId, query.data.search, query.data.page)));
 });
-tableOrderingRouter.get("/customers/:orderId", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+tableOrderingRouter.get("/customers/:orderId", requireOrganizationOwner, requirePermission("ORDER_VIEW"), requirePremiumCustomerHistory, async (request, response) => {
   const id = z.string().uuid().safeParse(request.params.orderId);
   if (!id.success) throw new AppError(404, "Customer history not found.", "RESTAURANT_CUSTOMER_NOT_FOUND");
   response.json(success(await restaurantCustomerOrders(auth(request).organizationId, id.data)));
