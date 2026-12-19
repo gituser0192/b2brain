@@ -187,3 +187,39 @@
 .restaurant-settings-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 .restaurant-settings-nav button[aria-current] { font-weight: 750; border-color: #087fe0; }
 .restaurant-settings-content { border-top: 1px solid #d5e0ef; padding-top: 1rem; }
+
+/* Restaurant workspace on phones: keep controls readable and within the viewport. */
+@media (max-width: 640px) {
+  .table-ordering-workspace, .table-ordering-workspace * { box-sizing: border-box; }
+  .table-ordering-workspace { min-width: 0; gap: .75rem; overflow-wrap: anywhere; }
+  .restaurant-workspace-heading { align-items: flex-start; gap: .6rem; }
+  .restaurant-workspace-heading > div { min-width: 0; }
+  .restaurant-settings-trigger { width: 44px; height: 44px; }
+  .restaurant-beta-notice, .restaurant-ordering-panel { padding: .85rem; border-radius: 14px; }
+  .restaurant-ordering-grid, .restaurant-kitchen-list { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .restaurant-ordering-panel > header, .restaurant-dish-copy > div { flex-wrap: wrap; }
+  .restaurant-ordering-panel > header > div { min-width: 0; }
+  .restaurant-ordering-panel button, .restaurant-settings-dialog button { min-height: 42px; font-size: .95rem; }
+  .restaurant-table-form > div { flex-direction: column; align-items: stretch; gap: .5rem; }
+  .restaurant-table-list article { flex-wrap: wrap; }
+  .restaurant-table-list article > div { flex: 1 1 100%; }
+  .restaurant-dish-list article { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: .65rem; }
+  .restaurant-dish-list img, .restaurant-dish-placeholder { width: 64px; height: 64px; }
+  .restaurant-dish-actions { grid-column: 1 / -1; display: flex; flex-direction: row; }
+  .restaurant-dish-actions button { flex: 1; }
+  .restaurant-kitchen-list > article > header, .restaurant-kitchen-list > article > footer { flex-wrap: wrap; }
+  .restaurant-kitchen-list > article > footer { align-items: stretch; }
+  .restaurant-kitchen-list > article > footer > label { display: grid; gap: .3rem; width: 100%; }
+  .restaurant-kitchen-list > article > footer select { min-height: 42px; width: 100%; font: inherit; }
+  .restaurant-kitchen-list > article > footer > button { flex: 1 1 100%; }
+  .restaurant-settings-dialog { width: calc(100% - 1rem); max-width: none; max-height: calc(100dvh - 1rem); margin: auto; padding: .85rem; border-radius: 16px; }
+  .restaurant-settings-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin: .8rem 0; }
+  .restaurant-settings-nav button { padding: .45rem; }
+  .restaurant-settings-content { min-width: 0; }
+  .restaurant-settings-content .restaurant-revenue-panel, .restaurant-settings-content .restaurant-revenue-disclosure, .restaurant-settings-content .restaurant-offers-panel form { padding: .65rem; min-width: 0; }
+  .restaurant-settings-content input:not([type=checkbox]):not([type=color]), .restaurant-settings-content textarea { min-width: 0; max-width: 100%; font-size: 16px; }
+  .restaurant-settings-content .restaurant-customer-history form { flex-wrap: wrap; }
+  .restaurant-settings-content .restaurant-revenue-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .restaurant-menu-dialog, .restaurant-qr-dialog { max-height: calc(100dvh - 2rem); min-width: 0; }
+  .restaurant-menu-dialog input:not([type=checkbox]), .restaurant-menu-dialog textarea { font-size: 16px; }
+}
