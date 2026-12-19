@@ -173,3 +173,17 @@
 .public-table-hero .public-table-tagline { color: inherit; opacity: .9; }
 .public-table-menu .public-table-hero .public-table-badge { color: inherit; background: transparent; border-color: currentColor; }
 .restaurant-brand-preview { display: grid; gap: .4rem; border-radius: 14px; padding: 1.2rem; margin: .75rem 0; overflow-wrap: anywhere; }
+
+.restaurant-workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.restaurant-settings-trigger { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 42px; height: 42px; padding: 0; border: 1px solid #b9d5ee; border-radius: 11px; background: #e5f2ff; color: #075ca8; cursor: pointer; }
+.restaurant-settings-trigger:hover, .restaurant-settings-trigger:focus-visible { background: #d2e8ff; color: #064b8b; border-color: #80b6e8; }
+.restaurant-settings-trigger:focus-visible { outline: 2px solid #087fe0; outline-offset: 2px; }
+.restaurant-settings-nav button[aria-current] { background: #e5f2ff; }
+.restaurant-settings-dialog { width: min(850px, calc(100% - 2rem)); max-height: min(85vh, 900px); padding: 1.3rem; border: 1px solid #c8d8eb; border-radius: 20px; color: #15263f; background: white; overflow: auto; }
+.restaurant-settings-dialog::backdrop { background: rgb(8 20 37 / 55%); }
+.restaurant-settings-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.restaurant-settings-dialog > header h3 { margin: 0; }
+.restaurant-settings-dialog > header button, .restaurant-settings-nav button { border: 1px solid #c8d8eb; border-radius: 10px; background: white; color: #075ca8; padding: .55rem .8rem; font: inherit; cursor: pointer; }
+.restaurant-settings-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.restaurant-settings-nav button[aria-current] { font-weight: 750; border-color: #087fe0; }
+.restaurant-settings-content { border-top: 1px solid #d5e0ef; padding-top: 1rem; }

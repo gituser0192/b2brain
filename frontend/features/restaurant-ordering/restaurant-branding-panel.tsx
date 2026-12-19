@@ -9,7 +9,7 @@ import { brandTextColor } from "./restaurant-brand-colors";
 type Branding = { restaurantBrandColor: string | null; restaurantTagline: string | null; restaurantLogoUrl: string | null; logoUploadConfigured: boolean };
 const fallbackColor = "#173e32";
 
-export function RestaurantBrandingPanel() {
+export function RestaurantBrandingPanel({ embedded = false }: { embedded?: boolean }) {
   const { authorizedRequest, session } = useAuth();
   const [branding, setBranding] = useState<Branding | null>(null);
   const [color, setColor] = useState(fallbackColor);
@@ -53,7 +53,8 @@ export function RestaurantBrandingPanel() {
     } catch (error) { setMessage(error instanceof ApiError ? error.message : "Unable to remove logo."); }
     finally { setBusy(false); }
   }
-  return <details className="restaurant-revenue-disclosure"><summary>Restaurant branding · Owner only</summary>
+  const Wrapper = embedded ? "section" : "details";
+  return <Wrapper className="restaurant-revenue-disclosure">{!embedded && <summary>Restaurant branding · Owner only</summary>}
     <div className="restaurant-offers-panel"><p>Customize the header guests see after scanning your table QR.</p>
       <form onSubmit={save}>
         <label>Brand color<input type="color" value={color} onChange={e => setColor(e.target.value)} /></label>
@@ -71,5 +72,5 @@ export function RestaurantBrandingPanel() {
       <button type="button" disabled={!file || !rights || busy} onClick={() => void upload()}>Upload logo</button>
       {message && <p role="status">{message}</p>}
     </div>
-  </details>;
+  </Wrapper>;
 }

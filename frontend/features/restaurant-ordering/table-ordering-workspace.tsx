@@ -54,9 +54,9 @@ export function TableOrderingWorkspace() {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [plan, setPlan] = useState<RestaurantPlan | null>(null);
   const [report, setReport] = useState<OrderReport | null>(null);
-  const [revenueOpen, setRevenueOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [offersOpen, setOffersOpen] = useState(false);
+  const settingsDialog = useRef<HTMLDialogElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<"revenue" | "history" | "location" | "branding" | "offers">("location");
   const [form, setForm] = useState<MenuForm>(blankMenu);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
@@ -228,23 +228,34 @@ export function TableOrderingWorkspace() {
   }
 
   return <div className="table-ordering-workspace">
-    <header className="project-heading"><div><p>Restaurant operations · Beta setup</p><h2>Table ordering</h2><span>Add menu dishes and create one permanent QR code per restaurant table.</span></div></header>
+    <header className="project-heading restaurant-workspace-heading"><div><p>Restaurant operations · Beta setup</p><h2>Table ordering</h2><span>Add menu dishes and create one permanent QR code per restaurant table.</span></div>
+      {isOwner && <button className="restaurant-settings-trigger" type="button" aria-label="Restaurant settings" onClick={() => {
+        setSettingsSection(plan?.tier === "PREMIUM" ? "revenue" : "location");
+        setSettingsOpen(true); settingsDialog.current?.showModal();
+      }}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m9.5 3-.6 2.3-2 .9-2.1-1.1-2.5 4.3 1.8 1.5v2.2l-1.8 1.5 2.5 4.3 2.1-1.1 2 .9.6 2.3h5l.6-2.3 2-.9 2.1 1.1 2.5-4.3-1.8-1.5v-2.2l1.8-1.5-2.5-4.3-2.1 1.1-2-.9-.6-2.3z"/><circle cx="12" cy="12" r="3"/></svg></button>}
+    </header>
     <div className="restaurant-beta-notice"><strong>Beta ordering</strong><span>Guests can scan a table QR and submit orders. Online payments and diner accounts are not enabled; orders remain unpaid and are settled at the restaurant.</span></div>
     {plan && <section className="restaurant-ordering-panel"><header><div><p>Restaurant plan</p><h3>{plan.tier ? `${plan.tier} · ${tables.length}/${plan.tableLimit} tables` : `Not assigned · ${tables.length} tables`}</h3></div>{plan.reports && <button type="button" onClick={() => void loadReport()}>View order report</button>}</header>
       {report && <div role="status"><h4>All-time order totals (not payments collected)</h4>{report.totals.map(row => <p key={row.currency}>{row._count._all} orders · {row.currency} {Number(row._sum.total ?? 0).toLocaleString("en-IN")}</p>)}{!report.totals.length && <p>No orders yet.</p>}{plan.advancedReports && report.dishes.map(row => <p key={row.nameSnapshot}>{row.nameSnapshot} · {row._sum.quantity ?? 0} ordered</p>)}</div>}
     </section>}
-    {plan?.tier === "PREMIUM" && isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setRevenueOpen(event.currentTarget.open)}>
-      <summary>Summary · Restaurant revenue</summary>
-      {revenueOpen && <RestaurantRevenuePanel />}
-    </details>}
-    {plan?.tier === "PREMIUM" && isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setHistoryOpen(event.currentTarget.open)}>
-      <summary>Customer history · Owner only</summary>{historyOpen && <RestaurantCustomerHistory />}
-    </details>}
-    {isOwner && <RestaurantLocationPanel />}
-    {isOwner && <RestaurantBrandingPanel />}
-    {isOwner && <details className="restaurant-revenue-disclosure" onToggle={event => setOffersOpen(event.currentTarget.open)}>
-      <summary>Add offers · Owner only</summary>{offersOpen && <RestaurantOffersPanel />}
-    </details>}
+    {isOwner && <dialog ref={settingsDialog} className="restaurant-settings-dialog" aria-labelledby="restaurant-settings-title" onClose={() => setSettingsOpen(false)}>
+      <header><h3 id="restaurant-settings-title">Restaurant settings</h3><button type="button" aria-label="Close settings" onClick={() => settingsDialog.current?.close()}>×</button></header>
+      {settingsOpen && <>
+        <nav aria-label="Restaurant settings sections" className="restaurant-settings-nav">
+          {([
+            ...(plan?.tier === "PREMIUM" ? [["revenue", "Revenue summary"], ["history", "Customer history"]] as const : []),
+            ["location", "Location"], ["branding", "Branding"], ["offers", "Offers"],
+          ] as const).map(([key, label]) => <button key={key} type="button" aria-current={settingsSection === key ? "page" : undefined} onClick={() => setSettingsSection(key)}>{label}</button>)}
+        </nav>
+        <div className="restaurant-settings-content">
+          {settingsSection === "revenue" && plan?.tier === "PREMIUM" && <RestaurantRevenuePanel />}
+          {settingsSection === "history" && plan?.tier === "PREMIUM" && <><h4>Customer history</h4><RestaurantCustomerHistory /></>}
+          {settingsSection === "location" && <><h4>Restaurant location</h4><RestaurantLocationPanel embedded /></>}
+          {settingsSection === "branding" && <><h4>Restaurant branding</h4><RestaurantBrandingPanel embedded /></>}
+          {settingsSection === "offers" && <><h4>Restaurant offers</h4><RestaurantOffersPanel /></>}
+        </div>
+      </>}
+    </dialog>}
     {error && <div className="dashboard-notice error" role="alert">{error}</div>}{notice && <div className="dashboard-notice success" role="status">{notice}</div>}
     <div className="restaurant-ordering-grid">
       <section className="restaurant-ordering-panel"><header><div><p>Menu management</p><h3>Dishes ({items.length})</h3></div>{canManageMenu && <button type="button" onClick={() => openEditor()}>+ Add dish</button>}</header>
