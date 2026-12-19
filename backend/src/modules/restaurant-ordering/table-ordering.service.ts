@@ -8,6 +8,7 @@ import { publicRestaurantOffers } from "./restaurant-offers.js";
 import { activePlatformPromotions } from "../platform/platform-promotions.js";
 import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantPaymentStatusInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 
+const sessionIdleMs = 5 * 60 * 1000;
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const menuItemData = (input: RestaurantMenuItemInput) => ({
@@ -102,7 +103,7 @@ export class TableOrderingService {
   async openTableSession(qrToken: string) {
     const table = await this.findPublicTable(qrToken);
     const sessionToken = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(Date.now() + sessionLifetimeMs);
+    const expiresAt = new Date(Date.now() + sessionIdleMs);
     await prisma.$transaction(async transaction => {
       await transaction.restaurantTableSession.updateMany({
         where: { organizationId: table.organizationId, tableId: table.id, closedAt: null },
@@ -121,6 +122,27 @@ export class TableOrderingService {
     return session;
   }
 
+  async touchTableSession(qrToken: string, sessionToken: string) {
+    const now = new Date();
+    const session = await prisma.restaurantTableSession.findFirst({
+      where: {
+        tokenHash: hash(sessionToken), closedAt: null, expiresAt: { gt: now },
+        table: { qrToken, isActive: true, deletedAt: null, organization: {
+          status: "ACTIVE", deletedAt: null,
+          organizationServices: { some: { status: "ENABLED", deletedAt: null, service: { code: "TABLE_ORDERING", status: "ACTIVE", archivedAt: null } } },
+        } },
+      }, select: { id: true, createdAt: true },
+    });
+    if (!session) throw new AppError(401, "Session expired. Scan the table QR again to order.", "RESTAURANT_TABLE_SESSION_INVALID");
+    const expiresAt = new Date(Math.min(now.getTime() + sessionIdleMs, session.createdAt.getTime() + sessionLifetimeMs));
+    const updated = await prisma.restaurantTableSession.updateMany({
+      where: { id: session.id, closedAt: null, expiresAt: { gt: now }, createdAt: { gt: new Date(now.getTime() - sessionLifetimeMs) } },
+      data: { expiresAt },
+    });
+    if (updated.count !== 1) throw new AppError(401, "Session expired. Scan the table QR again to order.", "RESTAURANT_TABLE_SESSION_INVALID");
+    return { expiresAt };
+  }
+
   async createOrder(qrToken: string, input: RestaurantOrderInput) {
     const requestHash = hash(input.sessionToken);
     try {
@@ -136,6 +158,7 @@ export class TableOrderingService {
             tokenHash: requestHash,
             closedAt: null,
             expiresAt: { gt: new Date() },
+            createdAt: { gt: new Date(Date.now() - sessionLifetimeMs) },
             table: {
               qrToken,
               isActive: true,

@@ -36,6 +36,8 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
   const [loading, setLoading] = useState(true);
   const [sessionToken, setSessionToken] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState("");
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [placedOrder, setPlacedOrder] = useState<TabState["order"]>();
   const [submitting, setSubmitting] = useState(false);
@@ -70,12 +72,12 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
           sessionStorage.removeItem(key); saved = null;
         }
         if (saved?.sessionToken && saved.expiresAt && Date.parse(saved.expiresAt) > Date.now()) {
-          setSessionToken(saved.sessionToken); setSessionReady(true); return;
+          setSessionToken(saved.sessionToken); setSessionExpiresAt(saved.expiresAt); setSessionReady(true); return;
         }
         if (saved) { setError("This table session has expired. Scan the table QR again in a new browser tab."); return; }
         const sessionResponse = await apiRequest<SessionResponse>(`/public/restaurant-ordering/tables/${encodeURIComponent(qrToken)}/sessions`, { method: "POST" });
         if (cancelled) return;
-        setSessionToken(sessionResponse.data.sessionToken); setSessionReady(true);
+        setSessionToken(sessionResponse.data.sessionToken); setSessionExpiresAt(sessionResponse.data.expiresAt); setSessionReady(true);
         sessionStorage.setItem(key, JSON.stringify({ sessionToken: sessionResponse.data.sessionToken, expiresAt: sessionResponse.data.expiresAt } satisfies TabState));
       } catch (reason) {
         if (!cancelled) setError(reason instanceof ApiError ? reason.message : "This table menu is unavailable right now.");
@@ -84,6 +86,53 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
     void load();
     return () => { cancelled = true; };
   }, [qrToken]);
+
+  useEffect(() => {
+    if (!sessionReady || !sessionToken || !sessionExpiresAt || placedOrder) return;
+    let stopped = false;
+    let lastSent = Date.now();
+    let trailing: number | undefined;
+    const key = `sathos:restaurant-table:${qrToken}`;
+    const expire = () => {
+      if (stopped) return;
+      sessionStorage.setItem(key, JSON.stringify({ sessionToken, expiresAt: new Date(0).toISOString() }));
+      setSessionExpired(true); setSessionReady(false);
+      setQuantities({}); setCustomerName(""); setCustomerPhone("");
+    };
+    const touch = async () => {
+      if (stopped) return;
+      lastSent = Date.now();
+      try {
+        const result = await apiRequest<{ success: true; data: { expiresAt: string } }>(
+          `/public/restaurant-ordering/tables/${encodeURIComponent(qrToken)}/sessions/activity`,
+          { method: "POST", headers: { "X-Table-Session-Token": sessionToken } },
+        );
+        if (stopped) return;
+        setSessionExpiresAt(result.data.expiresAt);
+        sessionStorage.setItem(key, JSON.stringify({ sessionToken, expiresAt: result.data.expiresAt }));
+      } catch (reason) {
+        if (!stopped && reason instanceof ApiError && reason.status === 401) expire();
+      }
+    };
+    const onActivity = () => {
+      const wait = 15_000 - (Date.now() - lastSent);
+      if (wait <= 0) { window.clearTimeout(trailing); trailing = undefined; void touch(); }
+      else if (trailing === undefined) trailing = window.setTimeout(() => { trailing = undefined; void touch(); }, wait);
+    };
+    const checkExpiry = () => { if (Date.now() >= Date.parse(sessionExpiresAt)) expire(); };
+    const timer = window.setTimeout(checkExpiry, Math.max(0, Date.parse(sessionExpiresAt) - Date.now()));
+    window.addEventListener("pointerdown", onActivity);
+    window.addEventListener("keydown", onActivity);
+    window.addEventListener("scroll", onActivity, { passive: true, capture: true });
+    document.addEventListener("visibilitychange", checkExpiry);
+    return () => {
+      stopped = true; window.clearTimeout(timer); window.clearTimeout(trailing);
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
+      window.removeEventListener("scroll", onActivity, true);
+      document.removeEventListener("visibilitychange", checkExpiry);
+    };
+  }, [qrToken, sessionToken, sessionReady, sessionExpiresAt, placedOrder]);
 
   useEffect(() => {
     if (!orderNumberForPolling || !sessionToken || finished || terminal) return;
@@ -150,6 +199,7 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
   if (!menu) return <main className="public-table-menu"><section className="public-table-message"><h1>Menu unavailable</h1><p>This table QR is not active.</p></section></main>;
 
   if (finished) return <main className="public-table-menu"><section className="public-table-confirmation"><span>✓</span><h1>Thank you!</h1><p>Scan the table QR again to start a new order.</p></section></main>;
+  if (sessionExpired) return <main className="public-table-menu"><section className="public-table-message" role="status"><h1>Table session expired</h1><p>The menu closed after 5 minutes of inactivity. Scan the table QR again to start a new order.</p></section></main>;
   if (placedOrder) {
     const step = trackingSteps.findIndex(value => value === placedOrder.status);
     return <main className="public-table-menu"><MenuHero restaurant={menu.restaurant} table={placedOrder.table.label} tracking />

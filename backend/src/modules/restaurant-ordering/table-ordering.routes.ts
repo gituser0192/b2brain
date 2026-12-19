@@ -167,10 +167,16 @@ tableOrderingRouter.patch("/orders/:id/status", requirePermission("ORDER_MANAGE"
 
 export const publicTableOrderingRouter = Router();
 const sessionLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many table scans. Please try again shortly.", code: "RATE_LIMITED" } });
+const activityLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false });
 const orderLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many order attempts. Please wait before trying again.", code: "RATE_LIMITED" } });
 const orderStatusLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many order status checks. Try again shortly.", code: "RATE_LIMITED" } });
 publicTableOrderingRouter.get("/tables/:qrToken/menu", async (request, response) => response.json(success(await service.publicMenu(qrToken(request)))));
 publicTableOrderingRouter.post("/tables/:qrToken/sessions", sessionLimiter, async (request, response) => response.status(201).json(success(await service.openTableSession(qrToken(request)), "A fresh table session was started.")));
+publicTableOrderingRouter.post("/tables/:qrToken/sessions/activity", activityLimiter, async (request, response) => {
+  const token = restaurantTableSessionTokenSchema.safeParse(request.get("x-table-session-token"));
+  if (!token.success) throw new AppError(401, "Scan the table QR again to order.", "RESTAURANT_TABLE_SESSION_INVALID");
+  response.json(success(await service.touchTableSession(qrToken(request), token.data)));
+});
 publicTableOrderingRouter.post("/tables/:qrToken/orders", orderLimiter, validateBody(restaurantOrderSchema), async (request, response) => response.status(201).json(success(await service.createOrder(qrToken(request), request.body as RestaurantOrderInput), "Order sent to the restaurant. Payment is due at the restaurant.")));
 publicTableOrderingRouter.get("/tables/:qrToken/orders/:orderNumber", orderStatusLimiter, async (request, response) => {
   const token = qrToken(request);
