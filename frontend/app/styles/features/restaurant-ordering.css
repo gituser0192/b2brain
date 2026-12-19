@@ -188,8 +188,24 @@
 .restaurant-settings-nav button[aria-current] { font-weight: 750; border-color: #087fe0; }
 .restaurant-settings-content { border-top: 1px solid #d5e0ef; padding-top: 1rem; }
 
+/* Native modal sits in the browser top layer, above workspace navigation. */
+.restaurant-editor-modal { width: min(700px, calc(100% - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 1px solid #d5e0ef; border-radius: 16px; background: white; color: #15263f; overflow: auto; overscroll-behavior: contain; }
+.restaurant-editor-modal::backdrop { background: rgb(8 20 37 / 55%); }
+.restaurant-editor-modal .restaurant-menu-dialog { width: 100%; max-width: none; max-height: none; overflow: visible; padding: 1rem; border-radius: 0; }
+.restaurant-editor-modal .restaurant-menu-dialog > header, .restaurant-editor-modal .restaurant-menu-dialog > footer { position: sticky; z-index: 1; background: white; }
+.restaurant-editor-modal .restaurant-menu-dialog > header { top: -1rem; padding: .5rem 0; }
+.restaurant-editor-modal .restaurant-menu-dialog > footer { bottom: -1rem; padding: .65rem 0; border-top: 1px solid #e0e8f2; }
+.restaurant-editor-modal .restaurant-availability { flex-direction: row; align-items: center; justify-content: flex-start; }
+
 /* Restaurant workspace on phones: keep controls readable and within the viewport. */
 @media (max-width: 640px) {
+  .restaurant-editor-modal { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+  .restaurant-editor-modal .restaurant-menu-dialog { padding: .75rem; }
+  .restaurant-editor-modal .restaurant-menu-dialog > header { top: -.75rem; }
+  .restaurant-editor-modal .restaurant-menu-dialog > footer { bottom: -.75rem; padding-bottom: max(.65rem, env(safe-area-inset-bottom)); }
+  .restaurant-editor-modal .restaurant-menu-dialog > footer button { min-height: 44px; flex: 1; font-size: 1rem; }
+  .restaurant-editor-modal .restaurant-menu-inline { flex-direction: column; align-items: stretch; }
+  .restaurant-editor-modal .restaurant-menu-inline > label { width: 100%; }
   .table-ordering-workspace, .table-ordering-workspace * { box-sizing: border-box; }
   .table-ordering-workspace { min-width: 0; gap: .75rem; overflow-wrap: anywhere; }
   .restaurant-workspace-heading { align-items: flex-start; gap: .6rem; }

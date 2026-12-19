@@ -63,6 +63,7 @@ export function TableOrderingWorkspace() {
   const [imageStorageConfigured, setImageStorageConfigured] = useState<boolean | null>(null);
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [menuEditorOpen, setMenuEditorOpen] = useState(false);
+  const menuDialog = useRef<HTMLDialogElement>(null);
   const [tableLabel, setTableLabel] = useState("");
   const [selectedQr, setSelectedQr] = useState<Table | null>(null);
   const [qrImage, setQrImage] = useState("");
@@ -72,6 +73,9 @@ export function TableOrderingWorkspace() {
   const [notice, setNotice] = useState("");
   const refreshingOrders = useRef(false);
   const orderRevision = useRef(0);
+  useEffect(() => {
+    if (menuEditorOpen) menuDialog.current?.showModal();
+  }, [menuEditorOpen]);
   const canManageMenu = session?.membership.permissions.includes("CATALOGUE_MANAGE") ?? false;
   const canManageTables = session?.membership.permissions.includes("ORDER_MANAGE") ?? false;
   const isOwner = session?.membership.role.code === "ORGANIZATION_OWNER";
@@ -282,8 +286,8 @@ export function TableOrderingWorkspace() {
         </article>;
       })}</div> : <div className="restaurant-empty"><strong>No table orders yet</strong><p>Customer orders will appear here. Payment-pending orders cannot be started by the kitchen.</p></div>}
     </section>
-    {menuEditorOpen ? <div className="agent-modal" role="presentation"><form className="agent-dialog restaurant-menu-dialog" onSubmit={saveMenu}>
-      <header><div><p>Customer-facing menu</p><h3>{editing ? "Edit dish" : "Add a dish"}</h3></div><button type="button" aria-label="Close" onClick={() => setMenuEditorOpen(false)}>×</button></header>
+    {menuEditorOpen ? <dialog ref={menuDialog} className="restaurant-editor-modal" aria-labelledby="restaurant-editor-title" onCancel={() => setMenuEditorOpen(false)}><form className="agent-dialog restaurant-menu-dialog" onSubmit={saveMenu}>
+      <header><div><p>Customer-facing menu</p><h3 id="restaurant-editor-title">{editing ? "Edit dish" : "Add a dish"}</h3></div><button type="button" aria-label="Close" onClick={() => setMenuEditorOpen(false)}>×</button></header>
       <label>Name<input required maxLength={160} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
       <label>Dish photo (JPEG, PNG, or WebP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={imageStorageConfigured !== true || busy} onChange={event => { setImageFile(event.target.files?.[0] ?? null); setImageRightsConfirmed(false); }} /></label>
       {imageStorageConfigured === false && <small role="status">Photo upload storage isn’t configured for this environment yet. You can still save the dish details.</small>}
@@ -296,7 +300,7 @@ export function TableOrderingWorkspace() {
       <div className="restaurant-menu-inline"><label>Category<input maxLength={80} value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} /></label><label>Price (INR)<input required type="number" min="0" max="1000000" step="0.01" value={form.price} onChange={event => setForm({ ...form, price: Number(event.target.value) })} /></label></div>
       <label className="restaurant-availability"><input type="checkbox" checked={form.isAvailable} onChange={event => setForm({ ...form, isAvailable: event.target.checked })} /> Available to order</label>
       <footer><button type="button" onClick={() => setMenuEditorOpen(false)}>Cancel</button><button type="submit" disabled={busy}>{busy ? "Saving…" : "Save dish"}</button></footer>
-    </form></div> : null}
+    </form></dialog> : null}
     {selectedQr && <div className="agent-modal" role="presentation"><section className="agent-dialog restaurant-qr-dialog" aria-labelledby="restaurant-qr-heading">
       <header><div><p>Permanent table code</p><h3 id="restaurant-qr-heading">{selectedQr.label}</h3></div><button type="button" aria-label="Close QR" onClick={() => setSelectedQr(null)}>×</button></header>
       {qrImage && qrImageTableId === selectedQr.id ? <img className="restaurant-qr-image" src={qrImage} alt={`QR code for ${selectedQr.label}`} /> : <p>Generating QR…</p>}
