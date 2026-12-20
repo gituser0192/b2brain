@@ -1089,6 +1089,10 @@ model Organization {
   restaurantState String?
   restaurantCity String?
   restaurantArea String?
+  restaurantGeoEnabled Boolean @default(false)
+  restaurantLatitude Float?
+  restaurantLongitude Float?
+  restaurantRadiusMeters Int @default(100)
   restaurantBrandColor String?
   restaurantTagline String?
   restaurantLogoUrl String?

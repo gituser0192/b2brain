@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from "express";
+import { geofenceSettingsSchema, type GeofenceSettings } from "./restaurant-geofence.js";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { AppError } from "../../shared/errors/app-error.js";
@@ -67,6 +68,21 @@ tableOrderingRouter.delete("/branding/logo", requireOrganizationOwner, requirePe
 tableOrderingRouter.get("/location", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
   response.json(success(await prisma.organization.findUniqueOrThrow({ where: { id: auth(request).organizationId },
     select: { restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true } })));
+});
+
+const geoSelect = { restaurantGeoEnabled: true, restaurantLatitude: true, restaurantLongitude: true, restaurantRadiusMeters: true } as const;
+tableOrderingRouter.get("/geofence", requireOrganizationOwner, requirePermission("ORDER_VIEW"), async (request, response) => {
+  const settings = await prisma.organization.findUniqueOrThrow({ where: { id: auth(request).organizationId }, select: geoSelect });
+  response.json(success({ ...settings, restaurantGeoEnabled: true }));
+});
+tableOrderingRouter.put("/geofence", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(geofenceSettingsSchema), async (request, response) => {
+  const context = auth(request);
+  const settings = await prisma.$transaction(async tx => {
+    const updated = await tx.organization.update({ where: { id: context.organizationId }, data: request.body as GeofenceSettings, select: geoSelect });
+    await tx.auditEvent.create({ data: { organizationId: context.organizationId, actorType: "USER", actorUserId: context.userId, serviceCode: "TABLE_ORDERING", actionCode: "RESTAURANT_GEOFENCE_UPDATED", sourceType: "ORGANIZATION", sourceId: context.organizationId, summary: "Restaurant location verification settings updated." } });
+    return updated;
+  });
+  response.json(success(settings));
 });
 tableOrderingRouter.put("/location", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantLocationSchema), async (request, response) => {
   const context = auth(request);
@@ -171,7 +187,7 @@ const activityLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeader
 const orderLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many order attempts. Please wait before trying again.", code: "RATE_LIMITED" } });
 const orderStatusLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, message: { success: false, message: "Too many order status checks. Try again shortly.", code: "RATE_LIMITED" } });
 publicTableOrderingRouter.get("/tables/:qrToken/menu", async (request, response) => response.json(success(await service.publicMenu(qrToken(request)))));
-publicTableOrderingRouter.post("/tables/:qrToken/sessions", sessionLimiter, async (request, response) => response.status(201).json(success(await service.openTableSession(qrToken(request)), "A fresh table session was started.")));
+publicTableOrderingRouter.post("/tables/:qrToken/sessions", sessionLimiter, async (request, response) => response.status(201).json(success(await service.openTableSession(qrToken(request), request.body?.location), "A fresh table session was started.")));
 publicTableOrderingRouter.post("/tables/:qrToken/sessions/activity", activityLimiter, async (request, response) => {
   const token = restaurantTableSessionTokenSchema.safeParse(request.get("x-table-session-token"));
   if (!token.success) throw new AppError(401, "Scan the table QR again to order.", "RESTAURANT_TABLE_SESSION_INVALID");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { coordinatesSchema } from "./restaurant-geofence.js";
 
 const imageUrl = z.null().optional();
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
@@ -48,6 +49,7 @@ export type RestaurantTableUpdateInput = z.infer<typeof restaurantTableUpdateSch
 
 export const restaurantQrTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const restaurantOrderSchema = z.object({
+  location: coordinatesSchema.optional(),
   sessionToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   customerName: z.string().trim().min(2, "Enter your name.").max(100),
   customerPhone: z.string().trim().max(30).transform(value => value.replace(/[\s().-]/g, "")).refine(value => /^\+?[1-9]\d{7,14}$/.test(value), "Enter a valid mobile number, including country code if applicable."),

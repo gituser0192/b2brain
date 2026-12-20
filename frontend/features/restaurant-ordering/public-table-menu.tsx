@@ -3,12 +3,13 @@
 /* eslint-disable @next/next/no-img-element -- Dish images are restaurant-provided HTTPS assets. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { brandTextColor } from "./restaurant-brand-colors";
+import { getBrowserLocation } from "./browser-location";
 import { ApiError, apiRequest } from "@/services/api-client";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface PublicMenuItem { id: string; name: string; description: string | null; preparationDescription: string | null; ingredients: string | null; imageUrl: string | null; category: string | null; price: string; currency: string }
 interface PublicOffer { id: string; title: string; sponsor: string; description: string; linkUrl: string | null; imageUrl?: string | null }
-interface MenuResponse { success: true; data: { restaurant: { name: string; currency: string; brandColor?: string | null; tagline?: string | null; logoUrl?: string | null }; table: { label: string }; items: PublicMenuItem[]; offers?: PublicOffer[]; promotions?: PublicOffer[] } }
+interface MenuResponse { success: true; data: { restaurant: { name: string; currency: string; brandColor?: string | null; tagline?: string | null; logoUrl?: string | null; locationRequired?: boolean; locationConfigured?: boolean }; table: { label: string }; items: PublicMenuItem[]; offers?: PublicOffer[]; promotions?: PublicOffer[] } }
 interface SessionResponse { success: true; data: { sessionToken: string; expiresAt: string } }
 interface RestaurantOrder { orderNumber: string; status: string; currency: string; total: string; paidAt: string | null; table: { label: string } }
 interface OrderResponse { success: true; data: RestaurantOrder & { duplicate?: boolean } }
@@ -75,6 +76,7 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
           setSessionToken(saved.sessionToken); setSessionExpiresAt(saved.expiresAt); setSessionReady(true); return;
         }
         if (saved) { setError("This table session has expired. Scan the table QR again in a new browser tab."); return; }
+        if (menuResponse.data.restaurant.locationRequired) return;
         const sessionResponse = await apiRequest<SessionResponse>(`/public/restaurant-ordering/tables/${encodeURIComponent(qrToken)}/sessions`, { method: "POST" });
         if (cancelled) return;
         setSessionToken(sessionResponse.data.sessionToken); setSessionExpiresAt(sessionResponse.data.expiresAt); setSessionReady(true);
@@ -177,20 +179,32 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
     });
   }
 
+  async function verifyLocation() {
+    setSubmitting(true); setError("");
+    try {
+      const location = await getBrowserLocation();
+      const result = await apiRequest<SessionResponse>(`/public/restaurant-ordering/tables/${encodeURIComponent(qrToken)}/sessions`, { method: "POST", body: JSON.stringify({ location }), signal: AbortSignal.timeout(15000) });
+      setSessionToken(result.data.sessionToken); setSessionExpiresAt(result.data.expiresAt); setSessionReady(true);
+      sessionStorage.setItem(`sathos:restaurant-table:${qrToken}`, JSON.stringify({ sessionToken: result.data.sessionToken, expiresAt: result.data.expiresAt } satisfies TabState));
+    } catch (reason) { setError(reason instanceof Error && reason.name !== "TimeoutError" && reason.name !== "AbortError" ? reason.message : "Location verification could not reach the server. Please retry."); }
+    finally { setSubmitting(false); }
+  }
+
   async function submitOrder() {
     if (!sessionToken || !cart.length || submitting) return;
     setSubmitting(true); setError("");
     try {
+      const location = menu?.restaurant.locationRequired ? await getBrowserLocation() : undefined;
       const response = await apiRequest<OrderResponse>(`/public/restaurant-ordering/tables/${encodeURIComponent(qrToken)}/orders`, {
         method: "POST",
-        body: JSON.stringify({ sessionToken, customerName: customerName.trim(), customerPhone: customerPhone.trim(), items: cart.map(line => ({ menuItemId: line.item.id, quantity: line.quantity })) }),
+        body: JSON.stringify({ sessionToken, location, customerName: customerName.trim(), customerPhone: customerPhone.trim(), items: cart.map(line => ({ menuItemId: line.item.id, quantity: line.quantity })) }),
       });
       const confirmation = response.data;
       sessionStorage.setItem(`sathos:restaurant-table:${qrToken}`, JSON.stringify({ order: confirmation, sessionToken } satisfies TabState));
       window.history.replaceState(null, "", `${window.location.pathname}?track=1`);
       setPlacedOrder(confirmation); setSessionReady(false); setQuantities({}); setCustomerName(""); setCustomerPhone("");
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Unable to send this order. Please ask restaurant staff for help.");
+      setError(reason instanceof Error ? reason.message : "Unable to send this order. Please ask restaurant staff for help.");
     } finally { setSubmitting(false); }
   }
 
@@ -213,6 +227,12 @@ export function PublicTableMenu({ qrToken }: { qrToken: string }) {
       </section></main>;
   }
 
+  if (menu.restaurant.locationRequired && menu.restaurant.locationConfigured === false) return <main className="public-table-menu"><MenuHero restaurant={menu.restaurant} table={menu.table.label} />
+    <section className="public-table-message"><h2>Ordering not available yet</h2><p>Please ask restaurant staff to finish location setup.</p></section></main>;
+  if (menu.restaurant.locationRequired && !sessionReady) return <main className="public-table-menu"><MenuHero restaurant={menu.restaurant} table={menu.table.label} />
+    <section className="public-table-message"><h2>Verify restaurant location</h2><p>Share your location to start ordering from this table.</p>
+      {error && <p role="alert">{error}</p>}<button type="button" className="public-table-primary" disabled={submitting} onClick={() => void verifyLocation()}>{submitting ? "Checking location…" : "Verify my location"}</button>
+    </section></main>;
   return <main className="public-table-menu"><MenuHero restaurant={menu.restaurant} table={menu.table.label} />
     <p className="public-table-session">{sessionReady ? "✓ Table verified" : "Scan this table QR to start."} · Pay at the restaurant</p>
     {!!menu.offers?.length && <section className="public-table-offers" aria-label="Restaurant offers">{menu.offers.map(offer => <article key={offer.id}>

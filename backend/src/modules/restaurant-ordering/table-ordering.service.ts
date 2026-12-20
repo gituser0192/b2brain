@@ -6,6 +6,7 @@ import { restaurantImageStorage as imageStorage } from "./restaurant-image-stora
 import { getRestaurantPlan } from "./restaurant-plans.js";
 import { publicRestaurantOffers } from "./restaurant-offers.js";
 import { activePlatformPromotions } from "../platform/platform-promotions.js";
+import { verifyGeofence } from "./restaurant-geofence.js";
 import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantPaymentStatusInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
 
 const sessionIdleMs = 5 * 60 * 1000;
@@ -88,7 +89,7 @@ export class TableOrderingService {
   async publicMenu(qrToken: string) {
     const table = await this.findPublicTable(qrToken);
     const [organization, items, offers] = await Promise.all([
-      prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { name: true, currency: true, allowPlatformRestaurantAds: true, restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true, restaurantBrandColor: true, restaurantTagline: true, restaurantLogoUrl: true } }),
+      prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { name: true, currency: true, allowPlatformRestaurantAds: true, restaurantCountry: true, restaurantState: true, restaurantCity: true, restaurantArea: true, restaurantBrandColor: true, restaurantTagline: true, restaurantLogoUrl: true, restaurantLatitude: true, restaurantLongitude: true } }),
       prisma.restaurantMenuItem.findMany({
         where: { organizationId: table.organizationId, deletedAt: null, isAvailable: true },
         select: { id: true, name: true, description: true, preparationDescription: true, ingredients: true, imageUrl: true, category: true, price: true, currency: true },
@@ -97,11 +98,13 @@ export class TableOrderingService {
       publicRestaurantOffers(table.organizationId),
     ]);
     const promotions = await activePlatformPromotions(new Date(), organization, organization.allowPlatformRestaurantAds);
-    return { restaurant: { name: organization.name, currency: organization.currency, brandColor: organization.restaurantBrandColor, tagline: organization.restaurantTagline, logoUrl: organization.restaurantLogoUrl }, table: { label: table.label }, items, offers, promotions };
+    return { restaurant: { name: organization.name, currency: organization.currency, brandColor: organization.restaurantBrandColor, tagline: organization.restaurantTagline, logoUrl: organization.restaurantLogoUrl, locationRequired: true, locationConfigured: organization.restaurantLatitude !== null && organization.restaurantLongitude !== null }, table: { label: table.label }, items, offers, promotions };
   }
 
-  async openTableSession(qrToken: string) {
+  async openTableSession(qrToken: string, location?: unknown) {
     const table = await this.findPublicTable(qrToken);
+    const settings = await prisma.organization.findUniqueOrThrow({ where: { id: table.organizationId }, select: { restaurantGeoEnabled: true, restaurantLatitude: true, restaurantLongitude: true, restaurantRadiusMeters: true } });
+    verifyGeofence(settings, location);
     const sessionToken = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + sessionIdleMs);
     await prisma.$transaction(async transaction => {
@@ -173,6 +176,8 @@ export class TableOrderingService {
           select: { id: true, organizationId: true, tableId: true },
         });
         if (!session) throw new AppError(401, "Scan the table QR code again to start a new order.", "RESTAURANT_TABLE_SESSION_INVALID");
+        const settings = await transaction.organization.findUniqueOrThrow({ where: { id: session.organizationId }, select: { restaurantGeoEnabled: true, restaurantLatitude: true, restaurantLongitude: true, restaurantRadiusMeters: true } });
+        verifyGeofence(settings, input.location);
 
         const itemIds = input.items.map(item => item.menuItemId);
         const menuItems = await transaction.restaurantMenuItem.findMany({ where: { id: { in: itemIds }, organizationId: session.organizationId, isAvailable: true, deletedAt: null } });

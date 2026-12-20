@@ -11,6 +11,7 @@ import { RestaurantRevenuePanel } from "./restaurant-revenue-panel";
 import { RestaurantCustomerHistory } from "./restaurant-customer-history";
 import { RestaurantOffersPanel } from "./restaurant-offers-panel";
 import { RestaurantLocationPanel } from "./restaurant-location-panel";
+import { RestaurantGeofencePanel } from "./restaurant-geofence-panel";
 import { RestaurantBrandingPanel } from "./restaurant-branding-panel";
 import "@/app/styles/features/restaurant-ordering.css";
 
@@ -56,7 +57,7 @@ export function TableOrderingWorkspace() {
   const [report, setReport] = useState<OrderReport | null>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<"revenue" | "history" | "location" | "branding" | "offers">("location");
+  const [settingsSection, setSettingsSection] = useState<"revenue" | "history" | "location" | "branding" | "offers" | "verification">("location");
   const [form, setForm] = useState<MenuForm>(blankMenu);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
@@ -248,13 +249,14 @@ export function TableOrderingWorkspace() {
         <nav aria-label="Restaurant settings sections" className="restaurant-settings-nav">
           {([
             ...(plan?.tier === "PREMIUM" ? [["revenue", "Revenue summary"], ["history", "Customer history"]] as const : []),
-            ["location", "Location"], ["branding", "Branding"], ["offers", "Offers"],
+            ["location", "Location"], ["verification", "GPS verification"], ["branding", "Branding"], ["offers", "Offers"],
           ] as const).map(([key, label]) => <button key={key} type="button" aria-current={settingsSection === key ? "page" : undefined} onClick={() => setSettingsSection(key)}>{label}</button>)}
         </nav>
         <div className="restaurant-settings-content">
           {settingsSection === "revenue" && plan?.tier === "PREMIUM" && <RestaurantRevenuePanel />}
           {settingsSection === "history" && plan?.tier === "PREMIUM" && <><h4>Customer history</h4><RestaurantCustomerHistory /></>}
           {settingsSection === "location" && <><h4>Restaurant location</h4><RestaurantLocationPanel embedded /></>}
+          {settingsSection === "verification" && <RestaurantGeofencePanel />}
           {settingsSection === "branding" && <><h4>Restaurant branding</h4><RestaurantBrandingPanel embedded /></>}
           {settingsSection === "offers" && <><h4>Restaurant offers</h4><RestaurantOffersPanel /></>}
         </div>
