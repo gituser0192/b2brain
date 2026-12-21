@@ -17,7 +17,13 @@ async function proxy(request: NextRequest, context: Context) {
   if (!path.length || path.some(part => !part || /[\\/\u0000-\u001f]/.test(part) || part === "." || part === "..")) {
     return Response.json({ success: false, message: "Invalid API path." }, { status: 400 });
   }
-  const base = new URL(publicEnv.NEXT_PUBLIC_API_URL);
+  // Server routes need a server-reachable URL even when the public build
+  // variable was not supplied to the production runtime.
+  const configured = process.env.SATHOS_API_URL ?? publicEnv.NEXT_PUBLIC_API_URL;
+  let base = new URL(configured);
+  if (process.env.NODE_ENV === "production" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)) {
+    base = new URL("https://b2brain-staging-api.onrender.com/api/v1");
+  }
   if (process.env.NODE_ENV === "production" && base.protocol !== "https:") {
     return Response.json({ success: false, message: "API is not configured." }, { status: 503 });
   }
@@ -57,7 +63,12 @@ async function proxy(request: NextRequest, context: Context) {
       return Response.json({ success: false, message: "SATHOS API is temporarily unavailable." }, { status: 503 });
     }
     return new Response(response.body, { status: response.status, headers: resultHeaders });
-  } catch {
+  } catch (error) {
+    console.error("SATHOS upstream request failed", {
+      host: base.host,
+      error: error instanceof Error ? error.name : "UnknownError",
+      cause: error instanceof Error && error.cause && typeof error.cause === "object" && "code" in error.cause ? String(error.cause.code) : undefined,
+    });
     return Response.json({ success: false, message: "SATHOS API is temporarily unavailable." }, { status: 503 });
   }
 }
