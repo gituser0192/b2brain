@@ -25,11 +25,17 @@ export async function apiRequest<T>(
   const headers = new Headers(init?.headers);
   if (!(init?.body instanceof FormData) && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
-  const response = await fetch(`${publicEnv.NEXT_PUBLIC_API_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers,
-  });
+  // In production keep browser requests on the SATHOS origin. The server
+  // forwards them to the configured API, avoiding cross-site cookie and
+  // browser connection failures on the Render hostname.
+  const base = typeof window !== "undefined" && process.env.NODE_ENV === "production"
+    ? "/api/sathos" : publicEnv.NEXT_PUBLIC_API_URL;
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, { ...init, credentials: "include", headers });
+  } catch {
+    throw new ApiError(503, "Cannot reach SATHOS right now. Please try again.", "NETWORK_UNAVAILABLE");
+  }
   const payload = (await response.json().catch(() => null)) as
     (T & ErrorPayload) | null;
   if (!response.ok)
