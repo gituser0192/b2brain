@@ -10,7 +10,7 @@ export const geofenceSettingsSchema = z.object({
   restaurantGeoEnabled: z.literal(true),
   restaurantLatitude: z.number().finite().min(-90).max(90).nullable(),
   restaurantLongitude: z.number().finite().min(-180).max(180).nullable(),
-  restaurantRadiusMeters: z.number().int().min(50).max(1000),
+  restaurantRadiusMeters: z.number().int().min(50).max(100),
 }).strict().refine(v => v.restaurantLatitude !== null && v.restaurantLongitude !== null, "Save the restaurant coordinates to accept orders.");
 
 export type GeofenceSettings = z.infer<typeof geofenceSettingsSchema>;
@@ -26,7 +26,8 @@ export function verifyGeofence(settings: Omit<GeofenceSettings, "restaurantGeoEn
   if (settings.restaurantLatitude === null || settings.restaurantLongitude === null) throw new AppError(503, "Restaurant location verification is not configured. Ask staff for help.", "RESTAURANT_GEO_UNCONFIGURED");
   const parsed = coordinatesSchema.safeParse(position);
   if (!parsed.success) throw new AppError(403, "Allow location access to order from this restaurant.", "RESTAURANT_LOCATION_REQUIRED");
-  if (parsed.data.accuracy > settings.restaurantRadiusMeters) throw new AppError(403, "Location accuracy is too low. Try again or ask restaurant staff.", "RESTAURANT_LOCATION_INACCURATE");
+  const radius = Math.min(settings.restaurantRadiusMeters, 100);
+  if (parsed.data.accuracy > radius) throw new AppError(403, "Location accuracy is too low. Try again or ask restaurant staff.", "RESTAURANT_LOCATION_INACCURATE");
   const distance = distanceMeters(parsed.data, { latitude: settings.restaurantLatitude, longitude: settings.restaurantLongitude });
-  if (distance > settings.restaurantRadiusMeters) throw new AppError(403, "Please order from inside the restaurant.", "RESTAURANT_OUTSIDE_LOCATION");
+  if (distance > radius) throw new AppError(403, "Please order from inside the restaurant.", "RESTAURANT_OUTSIDE_LOCATION");
 }

@@ -18,4 +18,17 @@ describe("restaurant geofence", () => {
     expect(geofenceSettingsSchema.safeParse({ ...settings, restaurantGeoEnabled: false }).success).toBe(false);
     expect(geofenceSettingsSchema.safeParse({ ...settings, restaurantLatitude: null }).success).toBe(false);
   });
+  it.each([50, 100])("enforces the configured %i metre boundary", radius => {
+    const config = { ...settings, restaurantLatitude: 0, restaurantLongitude: 0, restaurantRadiusMeters: radius };
+    const latitudeAt = (metres: number) => metres / 6371000 * 180 / Math.PI;
+    expect(geofenceSettingsSchema.safeParse(config).success).toBe(true);
+    expect(() => verifyGeofence(config, { latitude: latitudeAt(radius - 1), longitude: 0, accuracy: radius })).not.toThrow();
+    expect(() => verifyGeofence(config, { latitude: latitudeAt(radius + 1), longitude: 0, accuracy: 10 })).toThrow();
+    expect(() => verifyGeofence(config, { latitude: 0, longitude: 0, accuracy: radius + 1 })).toThrow();
+    expect(geofenceSettingsSchema.safeParse({ ...config, restaurantRadiusMeters: 49 }).success).toBe(false);
+    expect(geofenceSettingsSchema.safeParse({ ...config, restaurantRadiusMeters: 101 }).success).toBe(false);
+  });
+  it("caps previously saved larger radii at 100 metres", () => {
+    expect(() => verifyGeofence({ ...settings, restaurantRadiusMeters: 1000 }, { latitude: 28.612, longitude: 77.21, accuracy: 10 })).toThrow();
+  });
 });
