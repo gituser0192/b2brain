@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { staffRestaurantOrderSchema } from "../src/modules/restaurant-ordering/table-ordering.validation.js";
 import { restaurantImageUploadSchema, restaurantKitchenStatusSchema, restaurantMenuItemSchema, restaurantOrderNumberSchema, restaurantOrderSchema, restaurantQrTokenSchema, restaurantTableSchema, restaurantTableSessionTokenSchema } from "../src/modules/restaurant-ordering/table-ordering.validation.js";
 
 const menuItem = {
@@ -15,6 +16,13 @@ const menuItem = {
 };
 
 describe("restaurant table ordering validation", () => {
+  it("validates staff orders without accepting payment or tenant overrides", () => {
+    const order = { tableId: "00000000-0000-4000-8000-000000000001", requestId: "00000000-0000-4000-8000-000000000002", customerName: "Test Customer", customerPhone: "+91 98765 43210", items: [{ menuItemId: "00000000-0000-4000-8000-000000000003", quantity: 2 }] };
+    expect(staffRestaurantOrderSchema.parse(order).customerPhone).toBe("+919876543210");
+    expect(staffRestaurantOrderSchema.safeParse({ ...order, status: "PAID" }).success).toBe(false);
+    expect(staffRestaurantOrderSchema.safeParse({ ...order, organizationId: "other" }).success).toBe(false);
+    expect(staffRestaurantOrderSchema.safeParse({ ...order, customerPhone: "123" }).success).toBe(false);
+  });
   it("accepts dish details and normalizes currency", () => {
     expect(restaurantMenuItemSchema.parse(menuItem).currency).toBe("INR");
   });

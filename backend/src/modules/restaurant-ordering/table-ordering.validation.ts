@@ -58,6 +58,11 @@ export const restaurantOrderSchema = z.object({
 }).strict();
 export type RestaurantOrderInput = z.infer<typeof restaurantOrderSchema>;
 
+export const staffRestaurantOrderSchema = restaurantOrderSchema.omit({ location: true, sessionToken: true }).extend({
+  tableId: z.string().uuid(), requestId: z.string().uuid(),
+}).strict();
+export type StaffRestaurantOrderInput = z.infer<typeof staffRestaurantOrderSchema>;
+
 export const restaurantTableSessionTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const restaurantOrderNumberSchema = z.string().regex(/^TBL-\d{8}-[A-F0-9]{8}$/);
 

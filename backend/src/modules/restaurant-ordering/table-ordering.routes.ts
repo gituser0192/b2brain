@@ -18,6 +18,7 @@ import { z } from "zod";
 import { restaurantCustomerHistory, restaurantCustomerOrders } from "./restaurant-customer-history.js";
 import { listRestaurantOffers, saveRestaurantOffer } from "./restaurant-offers.js";
 import { restaurantLocationSchema, restaurantOfferSchema, type RestaurantOfferInput } from "./table-ordering.validation.js";
+import { staffRestaurantOrderSchema, type StaffRestaurantOrderInput } from "./table-ordering.validation.js";
 
 const service = new TableOrderingService();
 const menuImageUpload = multer({
@@ -136,7 +137,12 @@ tableOrderingRouter.get("/revenue", requireOrganizationOwner, requirePermission(
   response.json(success(await restaurantRevenueDetails(organizationId, await premiumRevenueTimezone(organizationId))));
 });
 tableOrderingRouter.get("/image-storage", requirePermission("CATALOGUE_MANAGE"), (_request, response) => response.json(success({ configured: restaurantImageStorage.isConfigured })));
-tableOrderingRouter.get("/menu", requirePermission("CATALOGUE_VIEW"), async (request, response) => response.json(success(await service.listMenu(auth(request).organizationId))));
+const requireMenuOrOrderView: RequestHandler = (request, _response, next) => {
+  const permissions = auth(request).permissions;
+  if (!permissions.includes("CATALOGUE_VIEW") && !permissions.includes("ORDER_VIEW")) return next(new AppError(403, "You do not have permission to view dishes.", "FORBIDDEN"));
+  next();
+};
+tableOrderingRouter.get("/menu", requireMenuOrOrderView, async (request, response) => response.json(success(await service.listMenu(auth(request).organizationId))));
 tableOrderingRouter.post("/menu", requirePermission("CATALOGUE_MANAGE"), validateBody(restaurantMenuItemSchema), async (request, response) => {
   const context = auth(request);
   response.status(201).json(success(await service.createMenuItem(context.organizationId, context.userId, request.body as RestaurantMenuItemInput), "Menu item created."));
@@ -170,6 +176,17 @@ tableOrderingRouter.get("/orders", requirePermission("ORDER_VIEW"), async (reque
   const orders = await service.listKitchenOrders(context.organizationId);
   const canManage = context.permissions.includes("ORDER_MANAGE") && context.serviceAccessMode !== "READ_ONLY";
   response.json(success(orders.map(order => kitchenOrderForRole(order, context.roleCode === "ORGANIZATION_OWNER", canManage))));
+});
+
+tableOrderingRouter.get("/staff-order-access", requirePermission("ORDER_VIEW"), (request, response) => {
+  response.json(success({ canCreate: auth(request).serviceAccessMode === "READ_WRITE" }));
+});
+
+tableOrderingRouter.post("/orders", requirePermission("ORDER_VIEW"), validateBody(staffRestaurantOrderSchema), async (request, response) => {
+  const context = auth(request);
+  if (context.serviceAccessMode !== "READ_WRITE") throw new AppError(403, "This service is assigned as read only.", "MEMBER_SERVICE_READ_ONLY");
+  const order = await service.createStaffOrder(context.organizationId, context.userId, request.body as StaffRestaurantOrderInput);
+  response.status(201).json(success(order, "Order sent to the kitchen."));
 });
 tableOrderingRouter.patch("/orders/:id/payment-status", requireOrganizationOwner, requirePermission("ORDER_MANAGE"), validateBody(restaurantPaymentStatusSchema), async (request, response) => {
   const context = auth(request);

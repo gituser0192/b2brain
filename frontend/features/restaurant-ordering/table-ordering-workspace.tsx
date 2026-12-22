@@ -13,6 +13,7 @@ import { RestaurantOffersPanel } from "./restaurant-offers-panel";
 import { RestaurantLocationPanel } from "./restaurant-location-panel";
 import { RestaurantGeofencePanel } from "./restaurant-geofence-panel";
 import { RestaurantBrandingPanel } from "./restaurant-branding-panel";
+import { StaffOrderDialog } from "./staff-order-dialog";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface MenuItem {
@@ -64,6 +65,8 @@ export function TableOrderingWorkspace() {
   const [imageStorageConfigured, setImageStorageConfigured] = useState<boolean | null>(null);
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [menuEditorOpen, setMenuEditorOpen] = useState(false);
+  const [staffOrderOpen, setStaffOrderOpen] = useState(false);
+  const [canCreateStaffOrder, setCanCreateStaffOrder] = useState(false);
   const menuDialog = useRef<HTMLDialogElement>(null);
   const [tableLabel, setTableLabel] = useState("");
   const [selectedQr, setSelectedQr] = useState<Table | null>(null);
@@ -121,6 +124,7 @@ export function TableOrderingWorkspace() {
 
   useEffect(() => {
     let cancelled = false;
+    void authorizedRequest<ApiResponse<{ canCreate: boolean }>>("/restaurant-ordering/staff-order-access").then(response => { if (!cancelled) setCanCreateStaffOrder(response.data.canCreate); }).catch(() => { if (!cancelled) setCanCreateStaffOrder(false); });
     void authorizedRequest<ApiResponse<RestaurantPlan>>("/restaurant-ordering/plan").then(response => { if (!cancelled) setPlan(response.data); }).catch(() => {});
     return () => { cancelled = true; };
   }, [authorizedRequest]);
@@ -278,7 +282,7 @@ export function TableOrderingWorkspace() {
         {tables.length ? <div className="restaurant-table-list">{tables.map(table => <article key={table.id}><div><strong>{table.label}</strong><small>{table.isActive ? "Active QR" : "Paused"}</small></div><button type="button" onClick={() => setSelectedQr(table)}>View QR</button>{canManageTables && <button type="button" onClick={() => void toggleTable(table)}>{table.isActive ? "Pause" : "Activate"}</button>}</article>)}</div> : <div className="restaurant-empty"><strong>No tables yet</strong><p>Create a table to generate its stable QR code.</p></div>}
       </section>
     </div>
-    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3><small>Auto-refreshes every 5 seconds</small></div><button type="button" onClick={() => void refreshOrders()}>Refresh now</button></header>
+    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3><small>Auto-refreshes every 5 seconds</small></div><div className="restaurant-staff-actions">{canCreateStaffOrder && <button type="button" onClick={() => setStaffOrderOpen(true)}>+ Create order</button>}<button type="button" onClick={() => void refreshOrders()}>Refresh now</button></div></header>
       {orders.length ? <div className="restaurant-kitchen-list">{orders.map(order => {
         const next = order.status === "CONFIRMED" ? "PREPARING" : order.status === "PREPARING" ? "READY" : order.status === "READY" ? "SERVED" : null;
         return <article key={order.id}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>
@@ -288,6 +292,7 @@ export function TableOrderingWorkspace() {
         </article>;
       })}</div> : <div className="restaurant-empty"><strong>No table orders yet</strong><p>Customer orders will appear here. Payment-pending orders cannot be started by the kitchen.</p></div>}
     </section>
+    {staffOrderOpen && <StaffOrderDialog tables={tables} dishes={items} onClose={() => setStaffOrderOpen(false)} onCreated={() => { setStaffOrderOpen(false); setNotice("Customer order sent to the kitchen."); void refreshOrders(); }} />}
     {menuEditorOpen ? <dialog ref={menuDialog} className="restaurant-editor-modal" aria-labelledby="restaurant-editor-title" onCancel={() => setMenuEditorOpen(false)}><form className="agent-dialog restaurant-menu-dialog" onSubmit={saveMenu}>
       <header><div><p>Customer-facing menu</p><h3 id="restaurant-editor-title">{editing ? "Edit dish" : "Add a dish"}</h3></div><button type="button" aria-label="Close" onClick={() => setMenuEditorOpen(false)}>×</button></header>
       <label>Name<input required maxLength={160} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>

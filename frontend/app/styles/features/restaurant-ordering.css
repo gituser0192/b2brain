@@ -239,3 +239,8 @@
   .restaurant-menu-dialog, .restaurant-qr-dialog { max-height: calc(100dvh - 2rem); min-width: 0; }
   .restaurant-menu-dialog input:not([type=checkbox]), .restaurant-menu-dialog textarea { font-size: 16px; }
 }
+.restaurant-staff-actions, .restaurant-staff-dish, .restaurant-staff-dish > div { display: flex; align-items: center; gap: .5rem; }
+.restaurant-staff-actions { flex-wrap: wrap; }
+.restaurant-staff-dish { justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid #d9e4f0; }
+.restaurant-menu-dialog fieldset { min-width: 0; border: 1px solid #cbdced; border-radius: 10px; padding: .75rem; }
+.restaurant-menu-dialog fieldset legend { font-weight: 700; }

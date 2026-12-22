@@ -7,7 +7,7 @@ import { getRestaurantPlan } from "./restaurant-plans.js";
 import { publicRestaurantOffers } from "./restaurant-offers.js";
 import { activePlatformPromotions } from "../platform/platform-promotions.js";
 import { verifyGeofence } from "./restaurant-geofence.js";
-import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantPaymentStatusInput, RestaurantTableInput, RestaurantTableUpdateInput } from "./table-ordering.validation.js";
+import type { RestaurantKitchenStatusInput, RestaurantMenuItemInput, RestaurantOrderInput, RestaurantPaymentStatusInput, RestaurantTableInput, RestaurantTableUpdateInput, StaffRestaurantOrderInput } from "./table-ordering.validation.js";
 
 const sessionIdleMs = 5 * 60 * 1000;
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
@@ -207,6 +207,42 @@ export class TableOrderingService {
       }
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
         throw new AppError(409, "This table order changed at the same time. Scan again before retrying.", "RESTAURANT_TABLE_SESSION_CONFLICT");
+      }
+      throw error;
+    }
+  }
+
+  async createStaffOrder(organizationId: string, userId: string, input: StaffRestaurantOrderInput) {
+    // A separate, closed session satisfies the order relation without creating
+    // a public QR session or invalidating a guest's active scan.
+    const tokenHash = hash(`staff:${organizationId}:${input.requestId}`);
+    const existing = () => prisma.restaurantOrder.findFirst({ where: { organizationId, session: { tokenHash } } });
+    const prior = await existing();
+    if (prior) return prior;
+    try {
+      return await prisma.$transaction(async tx => {
+        const table = await tx.restaurantTable.findFirst({ where: { id: input.tableId, organizationId, isActive: true, deletedAt: null } });
+        if (!table) throw new AppError(404, "Active table not found.", "RESTAURANT_TABLE_UNAVAILABLE");
+        const menu = await tx.restaurantMenuItem.findMany({ where: { organizationId, id: { in: input.items.map(item => item.menuItemId) }, isAvailable: true, deletedAt: null } });
+        if (menu.length !== input.items.length) throw new AppError(400, "One or more dishes are no longer available.", "RESTAURANT_MENU_ITEM_UNAVAILABLE");
+        const currency = menu[0]?.currency;
+        if (!currency || menu.some(item => item.currency !== currency)) throw new AppError(409, "Menu items must use the same currency.", "RESTAURANT_ORDER_CURRENCY_MISMATCH");
+        const items = input.items.map(line => {
+          const item = menu.find(dish => dish.id === line.menuItemId)!;
+          return { nameSnapshot: item.name, description: item.description, quantity: line.quantity, unitPrice: item.price, lineTotal: item.price.mul(line.quantity).toDecimalPlaces(2) };
+        });
+        const total = items.reduce((sum, item) => sum.add(item.lineTotal), new Prisma.Decimal(0));
+        const now = new Date();
+        const session = await tx.restaurantTableSession.create({ data: { organizationId, tableId: table.id, tokenHash, expiresAt: now, closedAt: now } });
+        const orderNumber = `TBL-${now.toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(4).toString("hex").toUpperCase()}`;
+        const order = await tx.restaurantOrder.create({ data: { organizationId, tableId: table.id, sessionId: session.id, orderNumber, customerName: input.customerName, customerPhone: input.customerPhone, status: "CONFIRMED", currency, subtotal: total, total, items: { create: items } } });
+        await tx.auditEvent.create({ data: { organizationId, actorType: "USER", actorUserId: userId, serviceCode: "TABLE_ORDERING", actionCode: "STAFF_TABLE_ORDER_CREATED", sourceType: "RESTAURANT_ORDER", sourceId: order.id, summary: `Staff created table order ${orderNumber}.`, metadata: { tableId: table.id, currency, total: total.toString() } } });
+        return order;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const duplicate = await existing();
+        if (duplicate) return duplicate;
       }
       throw error;
     }
