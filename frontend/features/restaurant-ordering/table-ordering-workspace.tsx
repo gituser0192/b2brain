@@ -14,6 +14,7 @@ import { RestaurantLocationPanel } from "./restaurant-location-panel";
 import { RestaurantGeofencePanel } from "./restaurant-geofence-panel";
 import { RestaurantBrandingPanel } from "./restaurant-branding-panel";
 import { StaffOrderDialog } from "./staff-order-dialog";
+import { useKitchenAlerts } from "./use-kitchen-alerts";
 import "@/app/styles/features/restaurant-ordering.css";
 
 interface MenuItem {
@@ -54,6 +55,8 @@ export function TableOrderingWorkspace() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  const kitchenAlerts = useKitchenAlerts(orders, ordersLoaded);
   const [plan, setPlan] = useState<RestaurantPlan | null>(null);
   const [report, setReport] = useState<OrderReport | null>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
@@ -95,7 +98,7 @@ export function TableOrderingWorkspace() {
       ]);
       setItems(menu.data);
       setTables(tableList.data);
-      if (revision === orderRevision.current) setOrders(orderList.data);
+      if (revision === orderRevision.current) { setOrders(orderList.data); setOrdersLoaded(true); }
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Unable to load your menu and tables.");
     }
@@ -107,7 +110,7 @@ export function TableOrderingWorkspace() {
     const revision = orderRevision.current;
     try {
       const response = await authorizedRequest<ApiResponse<KitchenOrder[]>>("/restaurant-ordering/orders");
-      if (revision === orderRevision.current) setOrders(response.data);
+      if (revision === orderRevision.current) { setOrders(response.data); setOrdersLoaded(true); }
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Unable to refresh kitchen orders.");
     } finally {
@@ -282,10 +285,12 @@ export function TableOrderingWorkspace() {
         {tables.length ? <div className="restaurant-table-list">{tables.map(table => <article key={table.id}><div><strong>{table.label}</strong><small>{table.isActive ? "Active QR" : "Paused"}</small></div><button type="button" onClick={() => setSelectedQr(table)}>View QR</button>{canManageTables && <button type="button" onClick={() => void toggleTable(table)}>{table.isActive ? "Pause" : "Activate"}</button>}</article>)}</div> : <div className="restaurant-empty"><strong>No tables yet</strong><p>Create a table to generate its stable QR code.</p></div>}
       </section>
     </div>
-    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3><small>Auto-refreshes every 5 seconds</small></div><div className="restaurant-staff-actions">{canCreateStaffOrder && <button type="button" onClick={() => setStaffOrderOpen(true)}>+ Create order</button>}<button type="button" onClick={() => void refreshOrders()}>Refresh now</button></div></header>
+    <section className="restaurant-ordering-panel restaurant-kitchen-panel"><header><div><p>Kitchen workflow</p><h3>Table orders ({orders.length})</h3><small>Auto-refreshes every 5 seconds</small></div><div className="restaurant-staff-actions">{canCreateStaffOrder && <button type="button" onClick={() => setStaffOrderOpen(true)}>+ Create order</button>}<button type="button" aria-pressed={kitchenAlerts.soundEnabled} onClick={() => void kitchenAlerts.toggleSound()}>{kitchenAlerts.soundEnabled ? "Mute sound" : "Enable sound"}</button><button type="button" onClick={() => void refreshOrders()}>Refresh now</button></div></header>
+      {kitchenAlerts.soundError && <p role="status">{kitchenAlerts.soundError}</p>}
+      {kitchenAlerts.alert && <div className="restaurant-kitchen-alert" role="status"><strong>{kitchenAlerts.alert}</strong><button type="button" onClick={kitchenAlerts.dismiss}>Dismiss</button></div>}
       {orders.length ? <div className="restaurant-kitchen-list">{orders.map(order => {
         const next = order.status === "CONFIRMED" ? "PREPARING" : order.status === "PREPARING" ? "READY" : order.status === "READY" ? "SERVED" : null;
-        return <article key={order.id}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>
+        return <article key={order.id} className={kitchenAlerts.newIds.has(order.id) ? "restaurant-kitchen-new" : undefined}><header><div><strong>{order.orderNumber}</strong><div className="restaurant-order-table-meta"><strong className="restaurant-order-table-label">{order.table.label}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div></div><span className={`restaurant-order-status ${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span></header>
           {(order.customerName || order.customerPhone) && <p><strong>Customer:</strong> {order.customerName} · {order.customerPhone}</p>}
           <ul>{order.items.map((item,index) => <li key={`${order.id}-${index}`}><span>{item.quantity} × {item.nameSnapshot}</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(item.lineTotal))}</strong></li>)}</ul>
           <footer><strong>Total {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency }).format(Number(order.total))}</strong>{isOwner && order.status !== "CANCELLED" && order.status !== "AWAITING_PAYMENT" && <label>Payment <select aria-label={`Payment status for ${order.orderNumber}`} disabled={busy} value={order.paidAt ? "PAID" : "UNPAID"} onChange={event => void updatePayment(order, event.target.value as "PAID" | "UNPAID")}><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option></select></label>}{next ? <button type="button" onClick={() => void advanceKitchenOrder(order, next)}>{next === "PREPARING" ? "Start preparing" : next === "READY" ? "Mark ready" : "Mark served"}</button> : order.status === "AWAITING_PAYMENT" ? <small>Awaiting customer payment.</small> : null}{order.status === "CONFIRMED" && !order.paidAt && <button className="restaurant-order-cancel-button" type="button" onClick={() => cancelKitchenOrder(order)}>Cancel order</button>}</footer>
