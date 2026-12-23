@@ -4,22 +4,39 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Order = { id: string; status: string; table: { label: string } };
 
-// A short, locally generated chime; no audio download or external service.
+// Classic mechanical telephone: two short, rapidly trilled rings.
 function ring(context: AudioContext) {
   const start = context.currentTime;
-  for (const [offset, frequency] of [[0, 784], [0.16, 1047]]) {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.001, start + offset);
-    gain.gain.exponentialRampToValueAtTime(0.12, start + offset + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + offset + 0.32);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
-    oscillator.start(start + offset);
-    oscillator.stop(start + offset + 0.33);
+  for (const offset of [0, 1]) {
+    const at = start + offset;
+    const envelope = context.createGain();
+    const tremolo = context.createOscillator();
+    const depth = context.createGain();
+    const pulse = context.createGain();
+    pulse.gain.value = 0.65;
+    tremolo.frequency.value = 24;
+    depth.gain.value = 0.35;
+    tremolo.connect(depth).connect(pulse.gain);
+    pulse.connect(envelope).connect(context.destination);
+    envelope.gain.setValueAtTime(0.001, at);
+    envelope.gain.exponentialRampToValueAtTime(0.12, at + 0.025);
+    envelope.gain.setValueAtTime(0.12, at + 0.57);
+    envelope.gain.exponentialRampToValueAtTime(0.001, at + 0.65);
+    const tones = [660, 880].map(frequency => {
+      const tone = context.createOscillator();
+      tone.type = "triangle";
+      tone.frequency.value = frequency;
+      tone.connect(pulse);
+      tone.start(at);
+      tone.stop(at + 0.66);
+      return tone;
+    });
+    tremolo.start(at);
+    tremolo.stop(at + 0.66);
+    tremolo.onended = () => {
+      tones.forEach(tone => tone.disconnect());
+      tremolo.disconnect(); depth.disconnect(); pulse.disconnect(); envelope.disconnect();
+    };
   }
 }
 
